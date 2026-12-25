@@ -10,20 +10,29 @@ A fan organiser collects money from fans in many countries, buys K-pop merch or 
 
 "Purchase money" means item prices plus group shipping.
 
-1. The organiser opens an order with up to 8 items, a minimum number of units, a join deadline and a ship-by date.
+1. The organiser opens an order with up to 8 items, a minimum number of units, a join deadline and a ship-by date. The join deadline is at most 60 days after opening, and the ship-by date at most 180 days after the join deadline.
 2. Fans join and pay purchase money and fees into the contract. Until the join deadline they can leave with a full refund.
 3. If the minimum is missed at the deadline, anyone can trigger full refunds.
 4. If the minimum is met, the organiser has 3 days to lock the deposit. Backers may fund up to half of it. If it is not locked in time, anyone can trigger full refunds.
 5. Once the deposit is complete, the purchase money goes to the organiser. All fees stay locked.
-6. The organiser asks each fan for home postage, posts the parcels and submits a tracking hash for each one.
-7. A parcel completes when the fan confirms it, 7 days after it is marked delivered, or 90 days after tracking with no dispute. That fan's fees are then released.
-8. When every parcel is settled, anyone can close the order. The remaining deposit goes back to its owners.
+6. When the box arrives, the organiser records a hash of the box photo and the attestor confirms the box. Only then can the organiser ask fans for home postage.
+7. The organiser posts the parcels and submits a tracking hash for each one.
+8. A parcel completes when the fan confirms it, or 7 days after it is marked delivered. That fan's fees are then released.
+9. When every parcel is settled, anyone can close the order. The remaining deposit goes back to its owners.
 
 ## The rules
 
 **Deposit.** 80% of purchase money. It drops to 70% after 3 completed orders and 60% after 10.
 
-**Order cap.** 500 USDC of purchase money until an order is completed, then twice the organiser's largest completed order. An order counts as completed when parcels worth more than half of its purchase money completed.
+**Order cap.** The cap is twice the organiser's largest completed order, never below 500 USDC and never above 5,000 USDC. It covers the purchase money of all the organiser's orders together, except orders that are closed or refunded.
+
+**No minimum order size.** Organisers can open orders of any total up to their cap. Small orders work the same way and have the same protection.
+
+**Building a record.** An order counts towards the organiser's record, which sets the cap and the deposit percentage, when all of these are true:
+
+- at least 5 parcels completed
+- at least 50 USDC of purchase money completed
+- more than half of the order's purchase money completed
 
 **Organiser ID.** An organiser needs a valid ID flag to open an order. The contract stores the flag's expiry time and no personal data.
 
@@ -31,13 +40,17 @@ A fan organiser collects money from fans in many countries, buys K-pop merch or 
 
 **Unused group shipping.** The organiser can return it before the first parcel is posted or settled. Fans share it by what they paid for shipping.
 
-**Home postage.** Paid postage is released for up to 10 parcels at a time. The next batch unlocks when the previous one has tracking. A fan who has not paid 21 days after the request loses protection on that parcel and gets the locked fees back.
+**Home postage.** Requests are blocked until the attestor has confirmed the box. Recording a new box photo means it has to be confirmed again. Paid postage is released for up to 10 parcels at a time. The next batch unlocks when the previous one has tracking. A fan who has not paid 21 days after the request loses protection on that parcel and gets the locked fees back.
 
 **Disputes.** A fan can dispute a parcel that is marked delivered until it completes, or from 45 days after tracking if it is not. Only that fan's share is frozen. The resolver has 14 days to decide. Without a decision, the organiser wins if the parcel was marked delivered, otherwise the fan is refunded. A refund is the fan's locked fees plus deposit money. The deposit part is limited to the fan's proportional share of what is left, and to the purchase money they paid.
 
+**Rejected tracking.** The attestor can reject tracking of a parcel that is not marked delivered. The parcel goes back to waiting, so the default rule applies to it again. Postage already released for it is not released a second time. If the order has already defaulted, the fan is refunded from the deposit right away.
+
+**Never delivered.** If a parcel is not marked delivered in the 90 days after tracking, anyone can trigger the fan's refund from the deposit, on the same terms as a dispute refund.
+
 **Default.** If protected parcels still have no tracking 7 days after the ship-by date, anyone can declare a default. Those fans get back their locked fees, unreleased postage and a proportional share of the deposit, never more than the purchase money they paid. Parcels in the post or in dispute keep their share reserved. The organiser's part of the deposit is used first, then the backers' part. The organiser can never open another order.
 
-**Extension.** The ship-by date can move once, by up to 30 days, if fans holding more than half the units approve.
+**Extension.** The ship-by date can move once, by up to 30 days, even past the 180 day limit, if fans holding more than half the units approve.
 
 **Cancelling.** After release and before the first parcel is posted, the organiser can cancel by returning all purchase money and any postage already released. Fans are refunded in full and the deposit goes back.
 
@@ -65,7 +78,7 @@ This builds the contracts, deploys them to testnet with a mock USDC and runs fou
 
 The demo contract uses windows of seconds and minutes instead of days. They are set at deployment and cannot be changed later. `get_config` shows them and sets `demo_windows` to true.
 
-The contract tests run with `cargo test`.
+The contract tests run with `cargo test`, and `npm run typecheck` checks the client.
 
 ## What is in the repo
 
@@ -84,11 +97,10 @@ If the token refuses a payment to one account, the amount is kept as a credit th
 
 ## Limits
 
-- The attestor and the resolver are trusted keys. A dishonest attestor could approve fake IDs or mark parcels delivered that are not. A dishonest resolver could decide disputes wrongly. The keys cannot be replaced after deployment.
+- The attestor and the resolver are trusted keys. The attestor sets ID flags, confirms boxes, marks parcels delivered and rejects tracking. A dishonest attestor could approve fake IDs or boxes, mark parcels delivered that are not, or reject real tracking. If the attestor stops working, parcels that fans do not confirm end in a refund. A dishonest resolver could decide disputes wrongly. The keys cannot be replaced after deployment.
 - The contract is unaudited and runs on testnet only.
 - An organiser could build a fake record with their own buyer accounts, which raises their cap and lowers their deposit.
-- An organiser can have several orders open at once. The cap applies to each order, not to the total.
-- The contract cannot check that a tracking hash belongs to a real parcel. A false one delays the refund until the fan can open a dispute.
+- The contract cannot check that a tracking hash belongs to a real parcel. A false one delays the refund until the attestor rejects it, the fan can open a dispute, or 90 days pass.
 - The guaranteed refund can be below 100%. If nothing is posted, an 80% deposit returns 80% of purchase money plus the locked fees.
 - An order holds at most 200 fans and 10 backers. Each fan joins once and gets one parcel.
 
