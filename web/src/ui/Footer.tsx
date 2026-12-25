@@ -8,8 +8,8 @@ export const Footer = () => (
   <footer>
     <div className="foot-top">
       <div className="foot-run">
-        <h2>Already buying for your friends? Run the order here.</h2>
-        <p>You set the item, the price and your fee. Your deposit comes back once the parcels have arrived.</p>
+        <h2><span>Buy for other fans.</span> <span>Earn a fee.</span></h2>
+        <p>You pick the item and set your fee. Your deposit comes back when the parcels arrive.</p>
         <Link className="btn red" href="/start">Run an order</Link>
       </div>
       <nav className="foot-links" aria-label="Footer">

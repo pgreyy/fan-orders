@@ -66,7 +66,7 @@ export function Header() {
   const { me, news } = useSession();
   return (
     <header>
-      {home ? <a className="logo" href="#top"><Logo />Kachee</a> : <Link className="logo" href="/"><Logo back="var(--page)" />Kachee</Link>}
+      {home ? <a className="logo" href="#top"><Logo />Kachee</a> : <Link className="logo" href="/"><Logo />Kachee</Link>}
       <nav className="nav" aria-label="Main"><Links /></nav>
       <div className="side">
       <ModeButton {...mode} />

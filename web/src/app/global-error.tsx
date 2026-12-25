@@ -17,7 +17,7 @@ export default function Stopped() {
     <html lang="en" className={fonts} suppressHydrationWarning>
       <body>
         <title>Kachee</title>
-        <header><a className="logo" href="/"><Logo back="var(--page)" />Kachee</a></header>
+        <header><a className="logo" href="/"><Logo />Kachee</a></header>
         <main className="page"><div className="wide empty">
           <Flat id="parcel" empty />
           <h1>That didn&apos;t load</h1>

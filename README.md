@@ -1,3 +1,5 @@
+<picture><source media="(prefers-color-scheme: dark)" srcset="logo/kachee-dark.svg"><img src="logo/kachee.svg" alt="Kachee logo" width="72"></picture>
+
 # Kachee
 
 Group orders for fans, with a deposit from the organiser. Live at [kachee.greyy.cc](https://kachee.greyy.cc).
