@@ -57,8 +57,8 @@ export class ControlAccountClient {
     return this.replace(feePayer, recovery, "replace_recovery_key", newKey);
   }
 
-  activeKey = () => this.read("active_key") as Promise<Buffer>;
-  recoveryKey = () => this.read("recovery_key") as Promise<Buffer>;
+  activeKey = async () => Buffer.from((await this.read("active_key")) as Uint8Array);
+  recoveryKey = async () => Buffer.from((await this.read("recovery_key")) as Uint8Array);
   allowedFunctions = () => this.read("allowed_functions") as Promise<string[]>;
 
   private replace(
