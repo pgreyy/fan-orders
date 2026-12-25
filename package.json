@@ -7,14 +7,16 @@
     "node": ">=22.12.0"
   },
   "scripts": {
-    "demo": "bash demo/run.sh"
+    "demo": "bash demo/run.sh",
+    "typecheck": "tsc"
   },
   "dependencies": {
     "@stellar/stellar-sdk": "^17.5.0"
   },
   "devDependencies": {
     "@types/node": "^22.20.8",
-    "tsx": "^4.23.16"
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2"
   },
   "exports": "./client/src/index.ts"
 }

@@ -58,7 +58,8 @@ export class Network {
   /** Close time of the latest ledger, in seconds. */
   async now(): Promise<number> {
     const health = await this.retryRead(() => this.server.getHealth());
-    return Number(health.latestLedgerCloseTime);
+    // Returned by the RPC server but missing from the SDK's type.
+    return Number((health as { latestLedgerCloseTime?: string }).latestLedgerCloseTime);
   }
 
   async waitUntil(time: number): Promise<void> {
