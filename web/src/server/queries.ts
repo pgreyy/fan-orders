@@ -51,22 +51,23 @@ export function listed(row: Record<string, any>, facts: OrderFacts): Listed {
 }
 
 export async function openOrders(query = "", most = 24, withArt = false): Promise<{ list: Listed[]; more: boolean }> {
+  const enough = Math.max(most, 24); // sorted by how full they are before the list is cut
   const rows = await sql`
     select o.*, i.name as short from orders o
     left join order_items i on i.order_id = o.id and i.position = 0
     where not o.hidden and o.join_deadline > now() and (not ${withArt} or o.art is not null)
       and (o.title ilike ${pattern(query)} or o.city ilike ${pattern(query)}
         or exists (select 1 from order_items x where x.order_id = o.id and x.name ilike ${pattern(query)}))
-    order by date(o.join_deadline), o.id limit ${most + 1}`;
+    order by date(o.join_deadline), o.id limit ${enough + 1}`;
   const facts = await getOrders(rows.map((row) => String(row.id)));
-  const list = rows.slice(0, most).flatMap((row) => {
+  const list = rows.slice(0, enough).flatMap((row) => {
     const order = facts.get(String(row.id));
     return order?.status === Status.Open ? [listed(row, order)] : [];
   });
   // Closing on the same day: the fullest first.
   const closes = new Map(rows.map((row) => [String(row.id), day(facts.get(String(row.id))?.deadline ?? 0)]));
   list.sort((a, b) => (closes.get(a.id) === closes.get(b.id) ? a.left! - b.left! : 0));
-  return { list, more: rows.length > most };
+  return { list: list.slice(0, most), more: rows.length > most };
 }
 
 const things = (rows: Record<string, any>[], tab: "soon" | "want"): Listed[] => rows.map((row) => ({
