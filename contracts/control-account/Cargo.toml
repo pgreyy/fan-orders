@@ -1,0 +1,17 @@
+[package]
+name = "control-account"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+doctest = false
+
+[dependencies]
+soroban-sdk = "30.1.0"
+
+[dev-dependencies]
+soroban-sdk = { version = "30.1.0", features = ["testutils"] }
+fan-orders = { path = "../fan-orders" }
+ml-dsa = { version = "0.1.2", default-features = false, features = ["alloc"] }

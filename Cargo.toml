@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["contracts/fan-orders"]
+members = ["contracts/control-account", "contracts/fan-orders"]
 exclude = ["contracts/mock-usdc"]
 
 [profile.release]
