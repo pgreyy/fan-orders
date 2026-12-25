@@ -131,14 +131,14 @@ export function StartForm({ record, lockDeposit, from, draft }: {
             <label><input type="radio" name="when" checked={!later} onChange={() => setLater(false)} /><span>Now</span></label>
             <label><input type="radio" name="when" checked={later} onChange={() => setLater(true)} /><span>Show it first</span></label></fieldset>
           {later && <label>Opening date<input className="field" type="date" value={opens} min={today ? local(today + DAY).slice(0, 10) : undefined} onChange={(e) => setOpens(e.target.value)} /></label>}
-          {!me ? <a className="btn red" href="/#start" onClick={() => sessionStorage.setItem("kachee-back", location.pathname + location.search)}>Sign up to start an order</a>
+          {!me ? <a className="btn red" href="/#start" onClick={() => sessionStorage.setItem("kachee-back", location.pathname + location.search)}>Sign up to run an order</a>
             : record?.defaulted ? <p className="problem">Took fans&apos; money and disappeared. Can&apos;t run orders any more.</p>
             : !later && !checked ? <><Do on={on} work={() => api("/api/id-check", "POST")}>Pass the test ID check</Do><p className="small">The real version checks your ID here. This one doesn&apos;t ask for documents.</p></>
             : <><Do on={on} money disabled={!!problem} work={open}>{later ? "Show it first" : "Open the order"}</Do>{problem && problem !== "over" && <p>{problem}</p>}</>}
           <Problem on={on} />
         </section>
       </div>
-      <aside className="preview"><article className="o tall"><div className="pic"><Flat id={from?.art} photo={photos[0]?.url} /></div>
+      <aside className="preview"><article className="o tall"><div className="pic portrait"><Flat id={from?.art} photo={photos[0]?.url} /></div>
         <h3>{title || "Your order"}</h3><p>{later ? `From ${city || "Seoul"}${opens ? `. Opens ${day(new Date(opens).getTime() / 1000)}` : ""}` : `From ${city || "Seoul"}${spots ? `. ${left(spots)} of ${spots}` : ""}`}</p>
         {one.purchase > 0 && <div className="price"><b>{show(one.total)}</b><span>At least {show(Math.floor((one.purchase * bps) / 10_000) + one.fee + one.appFee)} back</span></div>}</article></aside>
     </div>

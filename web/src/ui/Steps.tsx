@@ -12,15 +12,16 @@ export function progress(o: OrderFacts, now: number): { step: number; end?: stri
   return { step: o.tracked || o.boxConfirmed ? 4 : o.receipt ? 3 : 2, until: o.shipBy };
 }
 
-export function Steps({ facts, now }: { facts: OrderFacts; now: number }) {
+/** `bare` is for the order page: no frame, and no closing date, which already stands next to the title. */
+export function Steps({ facts, now, bare }: { facts: OrderFacts; now: number; bare?: boolean }) {
   const { step, end, bad, until } = progress(facts, now);
   return (
-    <section className="panel" aria-label="Where it is now">
+    <section className={bare ? "" : "panel"} aria-label="Where it is now">
       <h2>Where it is now</h2>
       <ol className={`steps${bad ? " bad" : ""}`}>
         {STEPS.map((name, i) => <li key={name} className={i === step ? "now" : i < step && !bad ? "done" : ""} aria-current={i === step ? "step" : undefined}><i />{name}</li>)}
       </ol>
-      {end ? <p className={bad ? "end-line bad" : "end-line"}>{end}</p> : until && <p>{until < now ? "This should have ended" : "This ends"}: <When at={until} /></p>}
+      {end ? <p className={bad ? "end-line bad" : "end-line"}>{end}</p> : until && !(bare && step === 0) && <p>{until < now ? "This should have ended" : "This ends"}: <When at={until} /></p>}
     </section>
   );
 }

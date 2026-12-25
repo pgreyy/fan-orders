@@ -5,12 +5,12 @@ import { loadOrder, posts } from "@/server/order";
 import { getCurrency, viewer } from "@/server/queries";
 import { signedIn } from "@/server/session";
 import { sql } from "@/server/db";
-import { places, placesLeft, usd, quote } from "@/ui/facts";
+import { Status, places, placesLeft, usd, quote } from "@/ui/facts";
 import { Flat } from "@/ui/Flat";
 import { CONTRACT_LINK, Footer } from "@/ui/Footer";
 import { price } from "@/ui/money";
 import { Steps } from "@/ui/Steps";
-import { TheBox } from "@/ui/TheBox";
+import { NotLocked, TheBox } from "@/ui/TheBox";
 import { When } from "@/ui/When";
 import { Panel } from "./Panel";
 import { AskQuestion } from "./AskQuestion";
@@ -37,28 +37,31 @@ export default async function OrderPage({ params }: Params) {
     ? await sql`select carrier, number from parcels where order_id = ${order.id} and person = ${proven}` : [];
   const now = Math.floor(Date.now() / 1000);
   const waiting = order.fans.find((fan) => fan.parcel === 0 && !(fan.postageRequestedAt && !fan.postagePaid))?.address ?? null;
-  const [first, ...more] = order.photos;
+  const [first, ...more] = order.photos, joined = places(facts) - placesLeft(facts);
   return (
     <main className="page">
       <div className="wide one">
         <div className="left">
-          <div className="col">
-            <div className="show">
-              <div className="pic band"><Flat id={order.art} photo={order.art ? null : first} label={order.title} /></div>
-              {more.length > 0 && <div className="more-pics">{more.map((url) => <Flat key={url} photo={url} label={`More of ${order.title}`} />)}</div>}
-            </div>
-            <div className="who">
+          <section className="head">
+            <div className="pic band portrait"><Flat id={order.art} photo={order.art ? null : first} label={order.title} /></div>
+            <div className="title">
               <h1>{order.title}</h1><p>From {order.city}</p>
-              <Link className="person" href={`/u/${organiser.address}`}><Flat id={organiser.look} />
-                <span><b>{organiser.name}</b>{record.finished === 1 ? "1 finished order" : `${record.finished} finished orders`}</span></Link>
-              {record.defaulted && <p className="red-line">Took fans&apos; money and disappeared. Can&apos;t run orders any more.</p>}
-              {order.link && <a className="linkbtn start" href={order.link} target="_blank" rel="noopener nofollow ugc">See it in the shop</a>}
+              {order.link && <a className="linkbtn" href={order.link} target="_blank" rel="noopener nofollow ugc">See it in the shop</a>}
             </div>
-          </div>
-          <div className="col">
-            <TheBox facts={facts} name={organiser.name} voice={voice} currency={currency} />
-            <Steps facts={facts} now={now} />
-          </div>
+            <div className="runs">
+              <Link className="person" href={`/u/${organiser.address}`}><Flat id={organiser.look} />
+                <span><b>{organiser.name} runs this order</b>{record.finished === 1 ? "1 finished order" : `${record.finished} finished orders`}</span></Link>
+              {record.defaulted && <p className="red-line">Took fans&apos; money and disappeared. Can&apos;t run orders any more.</p>}
+            </div>
+            <div className="joined">
+              <p><b>{joined} of {places(facts)} joined</b><span>{now < facts.deadline ? "Closes" : "Closed"} <When at={facts.deadline} /></span></p>
+              <div className="bar" aria-hidden="true"><i style={{ width: `${(joined / Math.max(1, places(facts))) * 100}%` }} /></div>
+            </div>
+            {more.length > 0 && <div className="more-pics">{more.map((url) => <Flat key={url} photo={url} label={`More of ${order.title}`} />)}</div>}
+          </section>
+          {facts.status === Status.Open && !facts.organiserDeposit && !facts.backerDeposit ? <NotLocked name={organiser.name} voice={voice} />
+            : <TheBox facts={facts} name={organiser.name} voice={voice} currency={currency} />}
+          <Steps facts={facts} now={now} bare />
           <section className="panel" id="updates"><h2>Updates</h2>
             {updates.length ? updates.map((post) => (
               <article className="post" key={post.id}><Flat id={organiser.look} /><div className="say"><p>{post.body}</p>

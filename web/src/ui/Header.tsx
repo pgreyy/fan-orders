@@ -27,7 +27,15 @@ const ModeButton = ({ night, change }: Mode) => (
   </button>
 );
 
-/** Phones only: the three lines and the panel under the header. */
+/** The same four links in the bar and in the menu. The last two are places on the home page. */
+const Links = ({ close }: { close?: () => void }) => <>
+  <Link href="/orders" onClick={close}>Browse orders</Link>
+  <Link href="/start" onClick={close}>Run an order</Link>
+  <a href="/#story" onClick={close}>How it works</a>
+  <a href="/#questions" onClick={close}>Questions</a>
+</>;
+
+/** Below 1024px: the three lines and the panel under the header. */
 function Menu({ night, change }: Mode) {
   const { me, signOut } = useSession(), path = usePathname();
   const [open, setOpen] = useState(false), box = useRef<HTMLDivElement>(null), button = useRef<HTMLButtonElement>(null);
@@ -45,7 +53,7 @@ function Menu({ night, change }: Mode) {
       <button ref={button} type="button" className={open ? "lines x" : "lines"} onClick={() => setOpen(!open)}
         aria-expanded={open} aria-controls="menu" aria-label={open ? "Close menu" : "Open menu"}><i /><i /><i /></button>
       <nav id="menu" hidden={!open} aria-label="Menu">
-        <Link href="/orders" onClick={() => setOpen(false)}>Orders</Link>
+        <Links close={() => setOpen(false)} />
         <button type="button" role="switch" aria-checked={night} onClick={change}>Dark mode<i className="switch" /></button>
         {me && <button type="button" onClick={() => { setOpen(false); void signOut(); }}>Sign out of this device</button>}
       </nav>
@@ -59,7 +67,8 @@ export function Header() {
   return (
     <header>
       {home ? <a className="logo" href="#top"><Logo />Kachee</a> : <Link className="logo" href="/"><Logo back="var(--page)" />Kachee</Link>}
-      <Link className="link" href="/orders">Orders</Link>
+      <nav className="nav" aria-label="Main"><Links /></nav>
+      <div className="side">
       <ModeButton {...mode} />
       {me
         ? <Link className="mine" href="/me" aria-label={news ? `${me.name}, you have news` : me.name}>
@@ -67,6 +76,7 @@ export function Header() {
         </Link>
         : <a className="btn" href={home ? "#start" : "/#start"}>Sign up</a>}
       <Menu {...mode} />
+      </div>
     </header>
   );
 }

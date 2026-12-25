@@ -9,12 +9,12 @@ export async function GET() {
 
 > Fans join one big order from Korea or Japan and split the shipping. The organiser locks a deposit before getting anyone's money, and fans are paid from it if the organiser disappears.
 
-This is a test version. It runs on Stellar testnet with test money and sample exchange rates. The contracts are not audited.
+This is a test version. It runs on Stellar testnet with test money. The contracts are not audited.
 
 ## Pages
 - [Home](${site}/): how an order works
-- [Orders](${site}/orders): open now, coming up and wanted
-- [Start an order](${site}/start): for organisers
+- [Browse orders](${site}/orders): open now, coming up and wanted
+- [Run an order](${site}/start): for organisers
 
 ## Open orders
 ${list.map((o) => `- [${o.title}](${site}/orders/${o.id}): from ${o.city}, $${o.total!.toFixed(2)}, ${o.left} of ${o.of} places left`).join("\n")}

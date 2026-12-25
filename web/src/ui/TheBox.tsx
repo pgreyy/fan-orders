@@ -2,6 +2,15 @@ import { usd, type OrderFacts, Status } from "./facts";
 import { round, type Currency } from "./money";
 import type { Voice } from "../server/order";
 
+/** Before the deposit is in: one short notice with an open lock. */
+export const NotLocked = ({ name, voice }: { name: string; voice: Voice }) => (
+  <section className="panel not-locked">
+    <svg width="54" height="54" viewBox="0 0 54 54" aria-hidden="true"><rect x="3" y="22" width="48" height="29" rx="5" fill="var(--band)" stroke="var(--boxline)" strokeWidth="2" /><path d="M19 27v-9a8 8 0 0 1 16 0" fill="none" stroke="var(--ink)" strokeWidth="4" strokeLinecap="round" /><rect x="15" y="27" width="24" height="18" rx="4" fill="#FFC93C" /><circle cx="27" cy="36" r="3" fill="#0E1B4A" /></svg>
+    <div><h2>{name} hasn&apos;t locked {voice.their} deposit yet</h2>
+      <p>Until {voice.they} {voice.they === "they" ? "do" : "does"}, {voice.they} {voice.gets} nothing and you can be refunded in full.</p></div>
+  </section>
+);
+
 /** The clear box with the deposit in it: gold $20 blocks under a padlock. */
 export function TheBox({ facts, name, voice, currency }: { facts: OrderFacts; name: string; voice: Voice; currency: Currency }) {
   const need = facts.depositRequired || Math.ceil((facts.purchase * facts.depositBps) / 10_000);

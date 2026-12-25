@@ -9,6 +9,7 @@ node_modules
 **/node_modules
 _private
 kachee-handoff
+kachee-mocks
 .env
 .env.*
 **/.env

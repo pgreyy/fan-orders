@@ -32,9 +32,9 @@ export default async function Profile({ params }: Params) {
   return (
     <main className="page">
       <div className="wide profile">
-        <div className="me-stand"><div className="pic band"><Flat id={person.look} label={person.name} /></div></div>
-        <div className="col">
-          <h1>{person.name}</h1><p>On Kachee since {month(person.since)}</p>
+        <div className="pic band portrait"><Flat id={person.look} label={person.name} /></div>
+        <div className="title"><h1>{person.name}</h1><p>On Kachee since {month(person.since)}</p></div>
+        <div className="facts">
           {record.defaulted && <p className="red-line">Took fans&apos; money and disappeared. Can&apos;t run orders any more.</p>}
           {runs && <dl className="numbers">
             <div><dt>Finished orders</dt><dd>{record.finished}</dd></div>

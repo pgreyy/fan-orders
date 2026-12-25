@@ -7,11 +7,10 @@ import { act } from "@/client/account";
 import { pay } from "@/client/money";
 import { useSession } from "@/client/session";
 import config from "@/config/testnet.json";
-import { left as leftText } from "@/landing/cards";
 import type { Voice } from "@/server/order";
 import { CurrencySelect } from "@/ui/Currency";
 import { Do, Problem, refreshOrder, useDoing } from "@/ui/Do";
-import { Parcel, Status, lapsed, least, places, placesLeft, quote, usd, type FanFacts, type OrderFacts } from "@/ui/facts";
+import { Parcel, Status, lapsed, least, placesLeft, quote, usd, type FanFacts, type OrderFacts } from "@/ui/facts";
 import { price } from "@/ui/money";
 import { Share } from "@/ui/Share";
 import { When } from "@/ui/When";
@@ -85,13 +84,14 @@ export function Panel({ id, title, items, facts: o, organiser, voice, part, parc
     if (!part) {
       if (o.status !== Status.Open || closed) return <p className="good">This order has closed.</p>;
       if (full) return <button type="button" className="btn red" disabled>Full</button>;
-      if (!me) return <a className="btn red" href="/#start" onClick={() => sessionStorage.setItem("kachee-back", `/orders/${id}`)}>Sign up to join</a>;
+      if (!me) return <><a className="btn red" href="/#start" onClick={() => sessionStorage.setItem("kachee-back", `/orders/${id}`)}>Sign up to join</a>
+        <p className="small">Test version: play money, and waits of minutes instead of days.</p></>;
       return <><button type="button" className="btn red" disabled={!q.units} onClick={() => form.current?.showModal()}>Join for {show(q.total)}</button>
         <p className="small">Test version: play money, and waits of minutes instead of days.</p></>;
     }
     if (o.status === Status.Open) {
       return <><p className="good">You&apos;re in</p>
-        {!closed ? <Do on={on} className="linkbtn" money work={call("leave", { fan: mine })}>Leave and get {show(q.total)} back</Do>
+        {!closed ? <Do on={on} className="btn line" money work={call("leave", { fan: mine })}>Leave and get it back</Do>
           : <p>{organiser.name} can lock the deposit until <When at={o.deadline + w.lock_deposit} />.</p>}</>;
     }
     if (part.parcel === Parcel.Disputed) {
@@ -128,17 +128,19 @@ export function Panel({ id, title, items, facts: o, organiser, voice, part, parc
 
   const step = (i: number, by: number) => setCounts(counts.map((n, k) => (k === i ? Math.max(0, Math.min(free[i], n + by)) : n)));
   const choosing = !part && !own && o.status === Status.Open && !closed && !full;
+  /** One price and at most one button: on a phone they share a line. */
+  const joining = o.status === Status.Open && !closed;
   const more = o.items.length > 1 || o.items[0].max > 1;
   return (
     <aside className="right">
       <div className="card buy">
+        <div className="total"><b>{show(q.total)}</b><div className="payin">Pay in<CurrencySelect /></div></div>
         {choosing && more && o.items.map((item, i) => (
-          <div className="stepper" key={i}><span>{items[i]}<small>{show(item.price)}</small></span>
+          <div className="stepper" key={i}><span>{o.items.length > 1 ? <>{items[i]}<small>{show(item.price)}</small></> : "How many"}</span>
             <button type="button" onClick={() => step(i, -1)} disabled={!counts[i]} aria-label={`One less ${items[i]}`}>−</button>
             <b aria-live="polite">{counts[i]}</b>
             <button type="button" onClick={() => step(i, 1)} disabled={counts[i] >= free[i]} aria-label={`One more ${items[i]}`}>+</button></div>
         ))}
-        <div className="total"><b>{show(q.total)}</b><CurrencySelect /></div>
         <dl>
           <div><dt>{counts.filter(Boolean).length > 1 ? "Items" : "Item"}</dt><dd>{show(q.goods)}</dd></div>
           <div><dt>Group shipping</dt><dd>{show(q.shipping)}</dd></div>
@@ -148,8 +150,7 @@ export function Panel({ id, title, items, facts: o, organiser, voice, part, parc
         </dl>
         {(o.status === Status.Open || (o.status === Status.Active && o.unsettled > 0)) &&
           <p className="back">At least {show(least(o, counts))} back if {voice.they} {voice.vanishes}</p>}
-        {o.status === Status.Open && <p>{full ? "Full" : `${leftText(placesLeft(o))} of ${places(o)}`}<br />{closed ? "Closed" : "Closes"} <When at={o.deadline} /></p>}
-        <div className="next"><b className="bar-price">{show(q.total)}</b>{next()}<Problem on={on} /></div>
+        <div className={joining ? "next slim" : "next"}><b className="bar-price">{show(q.total)}</b>{next()}<Problem on={on} /></div>
         <Share path={`/orders/${id}`} title={title} className="linkbtn" />
       </div>
 

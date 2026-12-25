@@ -30,6 +30,13 @@ export function flat(id: string, label = "", key = Math.random().toString(36).sl
   return frame(label, `<clipPath id="${key}"><rect width="320" height="480"/></clipPath><g ${cast}>${print(SHEETS.shadow)}</g>${base}<path class="pl" d="M${p.map((q) => q.join(" ")).join("L")}z"/>${print(SHEETS.art)}`);
 }
 
+/** A stand without its base or shadow, cut close to the plate. For dark backgrounds. */
+export function bust(id: ArtKey, key: string): string {
+  const { c, p } = art.s[id], xs = p.map((q) => q[0]), ys = p.map((q) => q[1]);
+  const x = Math.min(...xs) - 2, y = Math.min(...ys) - 2;
+  return `<svg viewBox="${x} ${y} ${Math.max(...xs) + 2 - x} ${Math.max(...ys) + 2 - y}" aria-hidden="true"><clipPath id="${key}"><rect width="320" height="480"/></clipPath><path d="M${p.map((q) => q.join(" ")).join("L")}z" fill="#9CC4FF" fill-opacity=".25" stroke="#9CC4FF" stroke-width="4" stroke-linejoin="round"/><g clip-path="url(#${key})"><image href="/${SHEETS.art}" x="${-c[0] * 320}" y="${-c[1] * 480}" width="${art.cols * 320}" height="${art.rows * 480}"/></g></svg>`;
+}
+
 /** The same rounded plate, border, base and shadow, with an uploaded photo inside. */
 export function flatPhoto(url: string, label = "", key = Math.random().toString(36).slice(2, 7)): string {
   return frame(label, `<clipPath id="${key}"><path d="${PHOTO}"/></clipPath><g ${cast}><path d="${PHOTO}" fill="#0E1B4A" opacity=".28"/></g>${base}<path class="pl" d="${PHOTO}"/><g clip-path="url(#${key})"><image href="${escape(url)}" x="30" y="96" width="260" height="348" preserveAspectRatio="xMidYMid slice"/></g>`);

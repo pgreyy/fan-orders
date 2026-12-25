@@ -17,7 +17,7 @@ const format = (amount: number, code: Currency) => new Intl.NumberFormat("en", {
   maximumFractionDigits: code === "NGN" || code === "PHP" ? 0 : 2,
 }).format(amount);
 
-/** Dollars shown in the chosen currency. Sample rates, 25 December 2026. */
+/** Dollars shown in the chosen currency. */
 export const price = (dollars: number, code: Currency) => format(dollars * RATES[code], code);
 /** An amount that already is in that currency. */
 export const plain = format;
