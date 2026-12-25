@@ -23,7 +23,7 @@ export async function savePhoto(file: unknown, folder: string): Promise<{ path: 
   const sha256 = createHash("sha256").update(output).digest("hex");
   // Private files carry their own hash in the name, so it can be compared with the chain later.
   const path = folder === "pub" ? `pub/${randomUUID()}.webp` : `${folder}/${sha256}.webp`;
-  await put(path, output, { access: "private", contentType: "image/webp", addRandomSuffix: false, allowOverwrite: true });
+  await put(path, output, { access: "private", contentType: "image/webp", addRandomSuffix: false, allowOverwrite: true, abortSignal: AbortSignal.timeout(30_000) });
   return { path, sha256 };
 }
 
