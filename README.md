@@ -66,7 +66,7 @@ The contract addresses the site uses are in [web/src/config/testnet.json](web/sr
 
 **Default.** If protected parcels still have no tracking 7 days after the ship-by date, anyone can declare a default. Those fans get back their locked fees, unreleased postage and a proportional share of the deposit, never more than the purchase money they paid. Parcels in the post or in dispute keep their share reserved. The organiser's part of the deposit is used first, then the backers' part. The organiser can never open another order.
 
-**Extension.** The ship-by date can move once, by up to 30 days, even past the 180 day limit, if fans holding more than half the units approve.
+**Extension.** The ship-by date can move once, by up to 30 days (60 minutes on the test website), even past the 180 day limit, if fans holding more than half the units approve.
 
 **Cancelling.** After release and before the first parcel is posted, the organiser can cancel by returning all purchase money and any postage already released. Fans are refunded in full and the deposit goes back.
 
@@ -121,7 +121,7 @@ npm run dev:web
 
 `deploy:site` puts a new set of contracts on testnet. `seed:site` creates the database tables, the test accounts and the starting orders, and takes about 25 minutes because it waits for a real posting date to pass. The site needs a Postgres database, a private Vercel Blob store and a free Channels key. [web/.env.example](web/.env.example) lists the variables, which go in `web/.env.local`.
 
-The demo and the website each have their own contracts, with windows of seconds and minutes instead of days. They are set at deployment and cannot be changed later. `get_config` shows them and sets `demo_windows` to true.
+The demo and the website each have their own contracts, with windows of seconds and minutes instead of days. They are set at deployment and cannot be changed later. On the website an organiser can ask for 15, 30 or 60 more minutes. That is a short test window: the real design is up to 30 days. `get_config` shows them and sets `demo_windows` to true.
 
 The contract tests run with `cargo test`, and `npm run typecheck` checks the client.
 

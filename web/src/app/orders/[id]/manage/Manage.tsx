@@ -148,7 +148,8 @@ export function Manage({ id, title, facts: o, rows, questions, joined, serverNow
       {running && (o.extension.shipBy === 0 || !o.tracked) && <section className="panel"><h2>Something changed?</h2>
         {o.extension.shipBy === 0 && now < o.shipBy + w.default_grace && <><label>Ask for more time, once<select className="field" value={minutes} onChange={(e) => setMinutes(Number(e.target.value))}>
           {[15, 30, 60].map((m) => <option key={m} value={m}>{m} minutes</option>)}</select></label>
-          <Do on={on} className="btn quiet" work={send("propose_extension", { new_ship_by: BigInt(Math.min(o.shipBy + minutes * 60, o.shipBy + w.max_extension)) })}>Ask the fans</Do></>}
+          <Do on={on} className="btn quiet" work={send("propose_extension", { new_ship_by: BigInt(Math.min(o.shipBy + minutes * 60, o.shipBy + w.max_extension)) })}>Ask the fans</Do>
+          <p className="small">Short test times. In the real design it&apos;s up to 30 days.</p></>}
         {!o.tracked && <Do on={on} className="linkbtn" money work={send("cancel_order")}>Cancel and give everyone their money back</Do>}
       </section>}
       {running && o.extension.shipBy > 0 && !o.extension.granted && <section className="panel"><h2>More time</h2>

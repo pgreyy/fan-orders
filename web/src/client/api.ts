@@ -57,6 +57,12 @@ export async function api<T = any>(path: string, method = "GET", body?: unknown)
   return data;
 }
 
+/** HEIC files start with "ftyp" and a brand. Some systems give them no type, so the file itself is asked. */
+async function isHeic(file: File) {
+  const start = new TextDecoder("latin1").decode(await file.slice(4, 32).arrayBuffer().catch(() => new ArrayBuffer(0)));
+  return /^image\/hei[cf]/.test(file.type) || /\.hei[cf]$/i.test(file.name) || /^ftyp.*(hei[cxms]|hev[cx]|mif1|msf1)/s.test(start);
+}
+
 /** Shrinks a photo in the browser, then uploads it. */
 export async function uploadPhoto(file: File, kind: "public" | "receipt" | "box" | "report", order?: string) {
   let small: Blob = file;
@@ -69,7 +75,10 @@ export async function uploadPhoto(file: File, kind: "public" | "receipt" | "box"
     canvas.getContext("2d")!.drawImage(picture, 0, 0, canvas.width, canvas.height);
     small = await new Promise<Blob>((resolve, reject) =>
       canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("empty"))), "image/jpeg", 0.88));
-  } catch { /* The server gets the original and decides. */ }
+  } catch {
+    // The server can't open HEIC either, so say it now. Anything else it decides on itself.
+    if (await isHeic(file)) throw new Say("This browser can't open HEIC photos. Use a JPG or PNG instead.");
+  }
   if (small.size > 4 * 1024 * 1024) throw new Say("Use a photo of up to 4 MB.");
   const form = new FormData();
   form.set("file", new File([small], "photo", { type: small.type }));

@@ -121,7 +121,8 @@ export function Panel({ id, title, items, facts: o, organiser, voice, part, parc
             <p>Pay before <When at={part.postageRequestedAt + w.pay_postage} /></p></>
         : <p className="good">You&apos;re in</p>}
       {vote && <><p>{organiser.name} asks for more time, until <When at={o.extension.shipBy} />.</p>
-        <Do on={on} className="btn quiet" work={call("approve_extension", { fan: mine })}>Give {voice.their === "their" ? "them" : voice.their === "his" ? "him" : "her"} more time</Do></>}
+        <Do on={on} className="btn quiet" work={call("approve_extension", { fan: mine })}>Give {voice.their === "their" ? "them" : voice.their === "his" ? "him" : "her"} more time</Do>
+        <p className="small">Short test times. In the real design it&apos;s up to 30 days.</p></>}
     </>;
   }
 
