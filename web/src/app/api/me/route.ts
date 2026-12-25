@@ -45,7 +45,8 @@ export const POST = route(async (request) => {
   if (!(await isOurKindOfAccount(address))) throw new Refused("Your stand isn't ready yet. Try again.", 409);
   await sql`insert into people (address, name, look, currency) values (${address}, ${name}, ${body.look}, ${body.currency})
     on conflict (address) do update set name = excluded.name, look = excluded.look, currency = excluded.currency`;
-  const [first] = await sql`insert into faucet (person) values (${address}) on conflict do nothing returning person`;
+  // The welcome money comes once per account and doesn't use up the day's "Add test money".
+  const [first] = await sql`insert into faucet (person, last_at) values (${address}, 'epoch') on conflict do nothing returning person`;
   if (first) {
     try {
       await giveTestMoney(address, body.currency);

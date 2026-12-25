@@ -1,0 +1,94 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import config from "@/config/testnet.json";
+import { balanceOf, fresh, getOrders } from "@/server/chain";
+import { sql } from "@/server/db";
+import { getCurrency, listed, viewer } from "@/server/queries";
+import { signedIn } from "@/server/session";
+import { Parcel, Status, lapsed, usd, type FanFacts, type OrderFacts } from "@/ui/facts";
+import { Flat } from "@/ui/Flat";
+import { Footer } from "@/ui/Footer";
+import { MiniCard } from "@/ui/MiniCard";
+import { RATES, plain, price } from "@/ui/money";
+import { When } from "@/ui/When";
+import { ItsMe } from "../orders/[id]/manage/ItsMe";
+import { SeenNews } from "./SeenNews";
+import { Mine } from "./Mine";
+
+export const metadata: Metadata = { title: "My orders", robots: { index: false } };
+
+type Group = "needs" | "way" | "done";
+const w = config.windows;
+
+/** Where an order belongs for a fan, and the line that says why. */
+function forFan(o: OrderFacts, fan: FanFacts, now: number, currency: Parameters<typeof price>[1]): [Group, string] {
+  if (fan.parcel === Parcel.Refunded || fan.parcel === Parcel.Lapsed) return ["done", `You got ${price(usd(fan.refunded), currency)} back`];
+  if (fan.parcel === Parcel.Completed) return ["done", "It arrived"];
+  if (fan.parcel === Parcel.Posted) return ["needs", "Posted. Did it arrive?"];
+  if (fan.parcel === Parcel.Disputed) return ["way", "We're looking into it"];
+  if (o.status === Status.Active && fan.postageRequestedAt && !fan.postagePaid && !lapsed(fan, now, w.pay_postage)) return ["needs", `Pay ${price(usd(fan.postage), currency)} postage`];
+  if (o.status === Status.Active && o.extension.shipBy && !o.extension.granted && !fan.approvedExtension) return ["needs", "They ask for more time"];
+  if (o.status === Status.Active && now >= o.shipBy + w.default_grace) return ["needs", "Late. You can be paid from the deposit"];
+  if (o.status === Status.Refunding || (o.status === Status.Open && now >= o.deadline && (o.units < o.minimum || now >= o.deadline + w.lock_deposit))) return ["needs", "You can get your money back"];
+  return ["way", o.status === Status.Open ? (now < o.deadline ? "You're in" : "Waiting for the deposit") : "Being bought and sent"];
+}
+function forOrganiser(o: OrderFacts, now: number): [Group, string] {
+  if (o.status === Status.Closed) return ["done", "Finished"];
+  if (o.status === Status.Defaulted || o.status === Status.Refunded) return ["done", o.status === Status.Refunded ? "Refunded in full" : "Paid from the deposit"];
+  if (o.status === Status.Open) return now < o.deadline ? ["way", `${o.units} joined so far`]
+    : o.units >= o.minimum && now < o.deadline + w.lock_deposit ? ["needs", "Lock the deposit"] : ["done", "Closed without a deposit"];
+  return ["needs", o.unsettled ? "Your next step is waiting" : "Finish and get your deposit back"];
+}
+
+export default async function MePage() {
+  const [me, proven, currency] = await Promise.all([viewer(), signedIn(), getCurrency()]);
+  if (!me) return (
+    <main className="page"><div className="wide empty"><Flat id="you" /><h1>My orders</h1><p>Make your stand first. It takes a name and a fingerprint.</p>
+      <a className="btn red" href="/#start">Sign up</a></div><Footer /></main>
+  );
+  const [rows, dollars, own, news, releases, [faucet]] = await Promise.all([
+    sql`select o.*, i.name as short, o.organiser = ${me.address} as mine from orders o
+      left join order_items i on i.order_id = o.id and i.position = 0
+      where o.organiser = ${me.address} or exists (select 1 from members m where m.order_id = o.id and m.person = ${me.address}) order by o.id desc limit 100`,
+    balanceOf(me.address, "USD"), currency === "USD" ? 0 : balanceOf(me.address, currency),
+    proven === me.address ? sql`select id, body, href, seen, extract(epoch from created_at)::int as at from news where person = ${me.address} order by created_at desc limit 30` : null,
+    sql`select id, title, art, photos, extract(epoch from opens_on)::int as opens from releases where organiser = ${me.address} and order_id is null and not hidden`,
+    sql`select last_at > now() - interval '1 day' as today from faucet where person = ${me.address}`,
+  ]);
+  const ids = rows.map((row) => String(row.id)), now = Math.floor(Date.now() / 1000);
+  const [facts, parts] = await Promise.all([getOrders(ids), fresh.parts(me.address, ids)]);
+  const groups: Record<Group, { row: (typeof rows)[number]; o: OrderFacts; line: string }[]> = { needs: [], way: [], done: [] };
+  rows.forEach((row, i) => {
+    const o = facts.get(ids[i]), part = parts[i];
+    if (!o || (!row.mine && !part)) return;
+    const [group, line] = row.mine ? forOrganiser(o, now) : forFan(o, part!, now, currency);
+    groups[group].push({ row, o, line });
+  });
+  const due = releases.filter((row) => row.opens <= now);
+  const none = !rows.length && !due.length;
+  const total = currency === "USD" ? price(usd(dollars), "USD") : plain(usd(own) + usd(dollars) * RATES[currency], currency);
+  return (
+    <main className="page">
+      <div className="wide mine-page">
+        <Mine name={me.name} look={me.look} total={total} dollars={dollars} faucetUsed={!!faucet?.today} />
+        <div className="col">
+          <h1>My orders</h1>
+          {none ? <div className="panel empty"><h2>You haven&apos;t joined anything yet.</h2><Link className="btn red" href="/orders">See what&apos;s open</Link></div>
+            : ([["needs", "Needs you"], ["way", "On the way"], ["done", "Finished"]] as const).map(([group, title]) => {
+              const soon = group === "needs" ? due : [];
+              return (groups[group].length > 0 || soon.length > 0) && (
+                <section key={group}><h2>{title}</h2><div className="grid mini">
+                  {soon.map((row) => <MiniCard key={`r${row.id}`} o={{ id: String(row.id), title: row.title, art: row.art, photo: null }} line="It's time to open it" href={`/start?release=${row.id}`} />)}
+                  {groups[group].map(({ row, o, line }) => <MiniCard key={o.id} o={listed(row, o)} line={line} href={row.mine ? `/orders/${o.id}/manage` : undefined} />)}</div></section>);
+            })}
+          <section id="news"><h2>News</h2>
+            {news === null ? <div className="panel"><p>Your news opens with your fingerprint.</p><ItsMe /></div>
+              : news.length ? <><SeenNews /><ul className="news">{news.map((item) => <li key={item.id} className={item.seen ? "" : "new"}><Link href={item.href}>{item.body}</Link><small><When at={item.at} /></small></li>)}</ul></>
+              : <p>Nothing new.</p>}
+          </section>
+        </div>
+      </div>
+      <Footer />
+    </main>
+  );
+}

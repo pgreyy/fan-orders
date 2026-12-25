@@ -10,9 +10,11 @@ const headers = [
 
 export default {
   poweredByHeader: false,
+  agentRules: false,
   outputFileTracingRoot: root,
   turbopack: { root },
   serverExternalPackages: ["sharp"],
+  outputFileTracingIncludes: { "/**": ["./src/assets/*", "./public/art.webp"] },
   headers: async () => [
     { source: "/:path*", headers },
     { source: "/:file(art|shadow).webp", headers: [{ key: "Cache-Control", value: "public, max-age=604800" }] },

@@ -1,5 +1,5 @@
 import "server-only";
-import { Address, rpc, scValToNative, xdr } from "@stellar/stellar-sdk";
+import { Account, Address, Contract, TransactionBuilder, rpc, scValToNative, xdr } from "@stellar/stellar-sdk";
 import { revalidateTag, unstable_cache } from "next/cache";
 import { cache } from "react";
 import config from "../config/testnet.json";
@@ -113,3 +113,11 @@ export const getRecord = cache((address: string) => cached(`record:${address}`, 
 export function forget(id: string, people: string[] = []) {
   for (const tag of ["orders", `order-${id}`, ...people.map((p) => `person-${p}`)]) revalidateTag(tag, { expire: 0 });
 }
+
+/** What an account holds of one currency, in ten-millionths. */
+export const balanceOf = cache(async (address: string, currency: keyof typeof config.tokens): Promise<number> => {
+  const tx = new TransactionBuilder(new Account("GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF", "0"), { fee: "100", networkPassphrase: config.passphrase })
+    .addOperation(new Contract(config.tokens[currency]).call("balance", person(address))).setTimeout(60).build();
+  const result = await retry(() => server.simulateTransaction(tx));
+  return rpc.Api.isSimulationSuccess(result) ? Number(scValToNative(result.result!.retval)) : 0;
+});

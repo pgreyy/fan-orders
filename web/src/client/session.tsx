@@ -3,7 +3,7 @@ import { browserSupportsWebAuthn } from "@simplewebauthn/browser";
 import { useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Currency } from "../ui/money";
-import { Cancelled, api } from "./api";
+import { Cancelled, Say, api } from "./api";
 
 export interface Me { address: string; name: string; look: string }
 export interface Stand { name: string; look: string }
@@ -35,7 +35,7 @@ export function SessionProvider({ person, chosen, children }: { person: Me | nul
   const [news, setNews] = useState(false);
   const [mine, setMineSet] = useState<Set<string>>(new Set());
   const [passkeys, setPasskeys] = useState(true);
-  const note = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const note = useRef<ReturnType<typeof setTimeout>>(undefined), left = useRef(false);
 
   useEffect(() => setMe(person), [person]);
   useEffect(() => setPasskeys(browserSupportsWebAuthn()), []);
@@ -58,7 +58,7 @@ export function SessionProvider({ person, chosen, children }: { person: Me | nul
     load();
     const start = async () => {
       const { accountId } = await (await import("./account")).known();
-      if (!live || !accountId || document.cookie.includes(`kachee-person=${accountId}`)) return;
+      if (!live || left.current || !accountId || document.cookie.includes(`kachee-person=${accountId}`)) return;
       cookie("kachee-person", accountId);
       router.refresh();
     };
@@ -67,6 +67,7 @@ export function SessionProvider({ person, chosen, children }: { person: Me | nul
   }, [load, router]);
 
   const enter = useCallback((next: Me) => {
+    left.current = false;
     cookie("kachee-person", next.address);
     setMe(next);
     load();
@@ -87,11 +88,12 @@ export function SessionProvider({ person, chosen, children }: { person: Me | nul
     signIn: () => quietly(async () => {
       const address = await (await import("./account")).findAccount();
       const { person: found } = await api(`/api/people?address=${address}`);
-      if (!found) throw new Error("Your stand has no name yet. Pick one and sign up.");
+      if (!found) throw new Say("Your stand has no name yet. Pick one and sign up.");
       return enter(found);
     }),
     save: (stand) => quietly(async () => enter((await api("/api/me", "PUT", stand)).person)),
     signOut: async () => {
+      left.current = true;
       await (await import("./account")).forgetAccount();
       await api("/api/session", "DELETE").catch(() => {});
       cookie("kachee-person", "", 0);

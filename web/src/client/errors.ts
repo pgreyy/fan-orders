@@ -22,7 +22,8 @@ export function explain(raw: string, at?: string, short?: string): Say {
   const only = /Error\(Contract, #(\d+)\)/.exec(raw)?.[1];
   const orders = Number(from(config.fanOrders)), exchange = Number(from(config.exchange));
   const token = all.some((m) => (Object.values(config.tokens) as string[]).includes(m[1]));
-  if (token || /balance is not sufficient|insufficient balance/i.test(raw)) {
+  // The test currencies say 100 when a balance is too small. The network often sends only that number.
+  if (token || only === "100" || /balance is not sufficient|insufficient balance/i.test(raw)) {
     return new Say(short ? `You need ${short} more. Add test money first.` : "You need more test money first.");
   }
   // The exchange numbers its errors from 1 too, so an inner fan-orders error counts first.
@@ -30,7 +31,7 @@ export function explain(raw: string, at?: string, short?: string): Say {
     return new Say(at ? `It's too soon for that. Try again after ${at}.` : "It's too soon for that. Try again later.");
   }
   if (ORDERS[orders]) return new Say(ORDERS[orders]);
-  if (exchange === 4) return new Say("The rate just moved. Check the new price and try again.");
+  if (exchange === 4 || (!all.length && only === "4")) return new Say("The rate just moved. Check the new price and try again.");
   if (!all.length && only && ORDERS[Number(only)]) return new Say(ORDERS[Number(only)]);
   return new Say(NOTHING_MOVED);
 }

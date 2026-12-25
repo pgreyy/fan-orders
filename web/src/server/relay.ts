@@ -1,7 +1,6 @@
 import "server-only";
 import { Account, Address, Operation, TransactionBuilder, hash, rpc, xdr } from "@stellar/stellar-sdk";
 import config from "../config/testnet.json";
-import { operator } from "./keys";
 import { Refused } from "./limits";
 import { ACCOUNT_WASM, DEPLOYER, VERIFIER, accountOf } from "./passkey";
 
@@ -11,7 +10,7 @@ const ORDERS = new Set(`open_order join leave fund_deposit refund_batch record_r
   default_batch refund_undelivered lapse_parcel cancel_order close_order return_shipping pay_shipping propose_extension
   approve_extension claim_credit`.split(/\s+/));
 const EXCHANGE = new Set(["join_with", "postage_with", "deposit_with", "change_back"]);
-const MAX_FEE = 20_000_000n; // two test XLM, far above what the largest batch costs
+const MAX_FEE = 1_000_000_000n; // 100 test XLM. A join in another currency reserves about 13.
 const NOBODY = "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF";
 const no = () => new Refused("Not allowed.", 403);
 const same = (a: Uint8Array, b: Uint8Array) => Buffer.from(a).equals(Buffer.from(b));
@@ -62,18 +61,6 @@ async function simulate(func: xdr.HostFunction, auth: xdr.SorobanAuthorizationEn
   if (BigInt(result.minResourceFee) > MAX_FEE) throw no();
 }
 
-/** Calls anyone may make carry no signature. The site's own fee account sends those. */
-async function sendOurselves(func: xdr.HostFunction) {
-  const server = new rpc.Server(config.rpcUrl), payer = operator();
-  const tx = new TransactionBuilder(await server.getAccount(payer.publicKey()), { fee: "100000", networkPassphrase: config.passphrase })
-    .addOperation(Operation.invokeHostFunction({ func, auth: [] })).setTimeout(60).build();
-  const ready = await server.prepareTransaction(tx);
-  ready.sign(payer);
-  const sent = await server.sendTransaction(ready);
-  if (sent.status !== "PENDING" && sent.status !== "DUPLICATE") throw new Refused("busy", 503);
-  return { transactionId: sent.hash, hash: sent.hash, status: "pending" };
-}
-
 export async function relay(body: unknown): Promise<{ data: { transactionId: string; hash: string; status: string }; deployed?: string }> {
   const { func: rawFunc, auth: rawAuth, ...rest } = (body ?? {}) as Record<string, unknown>;
   if (Object.keys(rest).length || typeof rawFunc !== "string" || !Array.isArray(rawAuth) || rawAuth.length > 8
@@ -87,7 +74,6 @@ export async function relay(body: unknown): Promise<{ data: { transactionId: str
   }
   const deployed = func.type === "hostFunctionTypeCreateContractV2" ? checkDeploy(func, auth) : (checkCall(func, auth), undefined);
   await simulate(func, auth);
-  if (!auth.length) return { data: await sendOurselves(func) };
 
   const response = await fetch(`${CHANNELS}/`, {
     method: "POST",

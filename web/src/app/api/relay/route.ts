@@ -10,7 +10,7 @@ export const POST = route(async (request) => {
     await limit("relay", 30);
     const { data, deployed } = await relay(await request.json().catch(() => null));
     // A brand new account, made from the passkey this browser just created.
-    if (deployed) await startSession(deployed);
+    if (deployed) await startSession(deployed).catch(console.error);
     return { success: true, data };
   } catch (error) {
     if (!(error instanceof Refused)) console.error(error);

@@ -148,8 +148,10 @@ export async function act(on: keyof typeof specs, name: string, args: object, hi
   // A signature works once. The network keeps its number, so this tells for sure whether it was used.
   const spent = entries.length ? async () => {
     const { credentials } = entries[0];
-    if (credentials.type !== "sorobanCredentialsAddress") return null;
-    const { address, nonce } = credentials.address;
+    const signed = credentials.type === "sorobanCredentialsAddressV2" ? credentials.addressV2
+      : credentials.type === "sorobanCredentialsAddress" ? credentials.address : null;
+    if (!signed) return null;
+    const { address, nonce } = signed;
     try {
       const { entries: found, latestLedger } = await server.getLedgerEntries(xdr.LedgerKey.contractData(new xdr.LedgerKeyContractData({
         contract: address, key: xdr.ScVal.scvLedgerKeyNonce(new xdr.ScNonceKey({ nonce })),

@@ -125,7 +125,7 @@ create index on news (person, created_at desc);
 
 create table sessions (
   token_hash text primary key,
-  person text not null references people (address),
+  person text not null,
   expires_at timestamptz not null
 );
 
