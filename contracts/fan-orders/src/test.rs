@@ -1,6 +1,6 @@
 use super::*;
 use soroban_sdk::{
-    testutils::{Address as _, Ledger},
+    testutils::{Address as _, IssuerFlags, Ledger, StellarAssetIssuer},
     token::{StellarAssetClient, TokenClient},
     vec,
 };
@@ -17,6 +17,7 @@ const BIG_START: i128 = 10_000 * USDC;
 
 struct Setup {
     env: Env,
+    issuer: StellarAssetIssuer,
     contract: FanOrdersClient<'static>,
     token: TokenClient<'static>,
     organiser: Address,
@@ -46,8 +47,8 @@ fn setup(fan_count: u32, min_units: u32, largest_completed: i128) -> Setup {
     // resource limits per call are still enforced separately by the SDK.
     env.cost_estimate().budget().reset_unlimited();
     env.ledger().set_timestamp(T0);
-    let issuer = Address::generate(&env);
-    let asset = env.register_stellar_asset_contract_v2(issuer).address();
+    let registered = env.register_stellar_asset_contract_v2(Address::generate(&env));
+    let (issuer, asset) = (registered.issuer(), registered.address());
     let mint = StellarAssetClient::new(&env, &asset);
     let (organiser, app_wallet) = (Address::generate(&env), Address::generate(&env));
     let id = env.register(
@@ -77,7 +78,7 @@ fn setup(fan_count: u32, min_units: u32, largest_completed: i128) -> Setup {
     }
     let minted = BIG_START + FAN_START * fan_count as i128;
     let token = TokenClient::new(&env, &asset);
-    let setup = Setup { env, contract, token, organiser, app_wallet, fans, minted };
+    let setup = Setup { env, issuer, contract, token, organiser, app_wallet, fans, minted };
     setup.check_money();
     setup
 }
@@ -430,6 +431,50 @@ fn time_rules() {
     s.contract.refund_undelivered(&1, &fan(1));
     assert_eq!(s.balance(&fan(1)), FAN_START);
     s.contract.close_order(&1);
+    s.check_money();
+    assert_eq!(s.balance(&s.contract.address), 0);
+}
+
+#[test]
+fn date_limits_and_refused_payment() {
+    // Join deadline at most 60 days away, ship-by at most 180 days after it.
+    let s = setup(3, 5, 0);
+    let open = |join_deadline: u64, ship_by: u64| {
+        let mut terms = terms(&s.env, &s.token.address, 1, PRICE, SHIPPING, FEE);
+        terms.join_deadline = join_deadline;
+        terms.ship_by = ship_by;
+        s.contract.try_open_order(&s.organiser, &terms)
+    };
+    let (last_join, last_ship) = (T0 + 60 * DAY, T0 + 240 * DAY);
+    assert_eq!(open(last_join + 1, last_ship), Err(Ok(Error::BadTerms)));
+    assert_eq!(open(last_join, last_ship + 1), Err(Ok(Error::BadTerms)));
+    assert_eq!(open(last_join, last_ship), Ok(Ok(2)));
+
+    // The token refuses to pay one fan. The others are refunded all the same.
+    let asset = StellarAssetClient::new(&s.env, &s.token.address);
+    let blocked = s.fans.get_unchecked(1);
+    s.issuer.set_flag(IssuerFlags::RevocableFlag);
+    asset.set_authorized(&blocked, &false);
+    s.at_day(7);
+    assert_eq!(s.contract.refund_batch(&1, &20), Status::Refunded);
+    for i in [0, 2] {
+        assert_eq!(s.balance(&s.fans.get_unchecked(i)), FAN_START);
+    }
+    assert_eq!(s.balance(&blocked), FAN_START - PAID);
+    // Money in = money sent out + money held, where the held part is the credit.
+    let order = s.contract.get_order(&1);
+    assert_eq!(s.contract.credit_of(&s.token.address, &blocked), PAID);
+    assert_eq!(s.balance(&s.contract.address), PAID);
+    assert_eq!((order.money_in, order.money_out), (3 * PAID, 3 * PAID));
+
+    // Still refused: nothing is lost. Accepted again: paid once, and only once.
+    assert!(s.contract.try_claim_credit(&s.token.address, &blocked).is_err());
+    assert_eq!(s.contract.credit_of(&s.token.address, &blocked), PAID);
+    asset.set_authorized(&blocked, &true);
+    assert_eq!(s.contract.claim_credit(&s.token.address, &blocked), PAID);
+    assert_eq!(s.balance(&blocked), FAN_START);
+    let again = s.contract.try_claim_credit(&s.token.address, &blocked);
+    assert_eq!(again, Err(Ok(Error::NothingToPay)));
     s.check_money();
     assert_eq!(s.balance(&s.contract.address), 0);
 }
