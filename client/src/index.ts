@@ -9,12 +9,13 @@
  */
 import {
   Account, Contract, Keypair, Operation, SorobanDataBuilder, Transaction,
-  TransactionBuilder, rpc, scValToNative, xdr,
+  TransactionBuilder, authorizeEntry, inspectAuthEntry, rpc, scValToNative, xdr,
 } from "@stellar/stellar-sdk";
 import type { AssembledTransaction, Result } from "@stellar/stellar-sdk/contract";
 import { Client as Bindings, Errors } from "./bindings.js";
 
 export { Bindings, Errors };
+export { ControlAccountClient, ControlKey, controlConstructorArgs } from "./control.js";
 export { Parcel, RefundReason, Status } from "./bindings.js";
 export type {
   Backer, Config, Extension, Fan, Item, Order, PostageRequest, Quote, Terms, Tracking, Windows,
@@ -33,6 +34,12 @@ export type Value<K extends FunctionName> =
 export interface Sent<T> {
   hash: string;
   value: T;
+}
+
+/** Signs authorisation entries for a control-account. */
+export interface ControlSigner {
+  account: string;
+  sign(payload: Uint8Array): Uint8Array;
 }
 
 const NOBODY = "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF";
@@ -75,21 +82,23 @@ export class Network {
   }
 
   /** One transaction at a time per account, several accounts in parallel. */
-  submit(signer: Keypair, operations: xdr.Operation[], label: string): Promise<Sent<xdr.ScVal | undefined>> {
+  submit(
+    signer: Keypair, operations: xdr.Operation[], label: string, control?: ControlSigner,
+  ): Promise<Sent<xdr.ScVal | undefined>> {
     const key = signer.publicKey();
     const previous = this.queues.get(key) ?? Promise.resolve();
-    const next = previous.catch(() => {}).then(() => this.submitNow(signer, operations, label));
+    const next = previous.catch(() => {}).then(() => this.submitNow(signer, operations, label, control));
     this.queues.set(key, next);
     return next;
   }
 
-  private async submitNow(signer: Keypair, operations: xdr.Operation[], label: string) {
+  private async submitNow(signer: Keypair, operations: xdr.Operation[], label: string, control?: ControlSigner) {
     while (this.running >= this.maxParallel) await sleep(200);
     this.running++;
     try {
       let lastError: unknown;
       for (let attempt = 1; attempt <= 4; attempt++) {
-        const tx = await this.prepare(signer, operations, label);
+        const tx = await this.prepare(signer, operations, label, control);
         tx.sign(signer);
         const hash = Buffer.from(tx.hash()).toString("hex");
         const outcome = await this.sendAndWait(tx, hash);
@@ -107,7 +116,37 @@ export class Network {
     }
   }
 
-  private async prepare(signer: Keypair, operations: xdr.Operation[], label: string): Promise<Transaction> {
+  /** Simulates a call and returns it with the control-account's entries signed. */
+  async authorise(call: xdr.Operation, control: ControlSigner, label: string): Promise<xdr.Operation> {
+    return (await this.authoriseEach(call, [control], label))[0];
+  }
+
+  /** The same recorded call signed by several signers, for comparing them. */
+  async authoriseEach(call: xdr.Operation, signers: ControlSigner[], label: string): Promise<xdr.Operation[]> {
+    const tx = new TransactionBuilder(new Account(NOBODY, "0"), { fee: "100", networkPassphrase: this.passphrase })
+      .addOperation(call).setTimeout(60).build();
+    const [operation] = tx.operations;
+    if (operation.type !== "invokeHostFunction") throw new Error(`${label}: not a contract call`);
+    const recorded = await this.retryRead(() => this.server.simulateTransaction(tx));
+    if (rpc.Api.isSimulationError(recorded)) throw this.toError(recorded.error, label);
+    const { sequence } = await this.retryRead(() => this.server.getLatestLedger());
+    return Promise.all(signers.map(async (signer) => Operation.invokeHostFunction({
+      func: operation.func,
+      auth: await Promise.all((recorded.result?.auth ?? []).map((entry) =>
+        inspectAuthEntry(entry).address !== signer.account ? entry : authorizeEntry(
+          entry,
+          async (_preimage, payload) => ({ signatureScVal: xdr.ScVal.scvBytes(signer.sign(payload)) }),
+          sequence + 60,
+          this.passphrase,
+        ))),
+    })));
+  }
+
+  private async prepare(
+    signer: Keypair, operations: xdr.Operation[], label: string, control?: ControlSigner,
+  ): Promise<Transaction> {
+    // The simulation below then runs the signature check and measures its cost.
+    if (control) operations = [await this.authorise(operations[0], control, label)];
     const account = await this.retryRead(() => this.server.getAccount(signer.publicKey()));
     const builder = new TransactionBuilder(account, { fee: "10000", networkPassphrase: this.passphrase });
     for (const operation of operations) builder.addOperation(operation);
@@ -129,7 +168,7 @@ export class Network {
     return rpc.assembleTransaction(tx, simulated).build();
   }
 
-  private async sendAndWait(tx: Transaction, hash: string): Promise<{ status: string; returnValue?: xdr.ScVal }> {
+  async sendAndWait(tx: Transaction, hash: string): Promise<{ status: string; returnValue?: xdr.ScVal }> {
     for (let attempt = 0; attempt < 10; attempt++) {
       const sent = await this.retryRead(() => this.server.sendTransaction(tx));
       if (sent.status === "PENDING" || sent.status === "DUPLICATE") break;
@@ -178,9 +217,15 @@ export class FanOrdersClient {
     this.contract = new Contract(contractId);
   }
 
-  /** Calls a function that changes something. Resolves once it is confirmed. */
-  async send<K extends FunctionName>(signer: Keypair, name: K, args: Args<K>): Promise<Sent<Value<K>>> {
-    const { hash, value } = await this.network.submit(signer, [this.operation(name, args)], name);
+  /**
+   * Calls a function that changes something. Resolves once it is confirmed.
+   * For attestor and resolver functions, `signer` pays the fee and `control`
+   * signs for the control-account.
+   */
+  async send<K extends FunctionName>(
+    signer: Keypair, name: K, args: Args<K>, control?: ControlSigner,
+  ): Promise<Sent<Value<K>>> {
+    const { hash, value } = await this.network.submit(signer, [this.operation(name, args)], name, control);
     return { hash, value: this.decode(name, value) };
   }
 
@@ -189,7 +234,7 @@ export class FanOrdersClient {
     return this.decode(name, await this.network.simulate(this.operation(name, args), name));
   }
 
-  private operation(name: string, args: object): xdr.Operation {
+  operation(name: string, args: object): xdr.Operation {
     return this.contract.call(name, ...this.bindings.spec.funcArgsToScVals(name, args));
   }
 
