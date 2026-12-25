@@ -1,10 +1,26 @@
-# fan-orders
+# Kachee
 
-Group orders for fans, with a deposit from the organiser. A smart contract on Stellar testnet, a TypeScript client and a demo. There is no website yet.
+Group orders for fans, with a deposit from the organiser. Live at [kachee.greyy.cc](https://kachee.greyy.cc).
 
-A fan organiser collects money from fans in many countries, buys K-pop merch or sealed Japanese card boxes from any shop, and posts them out. The shop never joins the app. The organiser has to lock a deposit before touching the fans' money. If they disappear, fans are paid from that deposit, so every order has a minimum refund that anyone can look up.
+- Fans in many countries order K-pop albums, light sticks or sealed Japanese card boxes together, from any shop in Korea or Japan.
+- The organiser locks a deposit before touching the fans' money: 80%, then 70% after 10 completed orders and 60% after 20.
+- If the organiser disappears, the fans who are still waiting are paid from that deposit.
+- Every order shows the least a fan gets back, before they join.
+- Fans sign up with a fingerprint and pay in their own test currency.
 
-**Testnet only. Unaudited. Do not use it with real money.**
+**Testnet only. Unaudited. Do not use it with real money.** The site uses test money and fixed test exchange rates. The starting orders were made by test accounts, with real transactions on Stellar testnet. The ID check and the box check are automatic in this version, so they prove nothing about a person or a parcel.
+
+## How it uses Stellar
+
+| Part | What it does |
+|---|---|
+| [fan-orders](contracts/fan-orders) contract | Holds every payment and deposit and applies the refund rules. No admin can withdraw from it. |
+| Fingerprint accounts | Each person gets a smart account controlled by a passkey, made with the [Smart Account Kit](https://github.com/stellar/smart-account-kit). There is no seed phrase. |
+| Sponsored fees | The site sends signed calls through [OpenZeppelin Channels](https://docs.openzeppelin.com/relayer/guides/stellar-channels-guide), which pays the network fee, so nobody needs XLM. The relay route only accepts new accounts and calls to the two Kachee contracts. |
+| [exchange](contracts/exchange) contract | Swaps test naira, euros, pounds, pesos or reais for test dollars and joins the order in the same transaction, with one fingerprint. Refunds arrive in test dollars. |
+| [control-account](contracts/control-account) contracts | Hold post-quantum ML-DSA-65 keys for the attestor and the resolver. |
+
+The contract addresses the site uses are in [web/src/config/testnet.json](web/src/config/testnet.json).
 
 ## How an order runs
 
@@ -86,13 +102,26 @@ What this does and does not protect:
 
 You need Rust, Node.js 22.12 or newer and the [Stellar CLI](https://developers.stellar.org/docs/tools/cli) 30 or newer.
 
+### The contract demo
+
 ```bash
 npm run demo
 ```
 
 This builds the contracts, deploys them to testnet with a mock USDC, runs four orders and replaces the attestor's active key. It creates new test accounts each time and keeps their keys in memory only. The contract IDs and transaction links are written to [DEPLOYMENTS.md](DEPLOYMENTS.md).
 
-The demo contract uses windows of seconds and minutes instead of days. They are set at deployment and cannot be changed later. `get_config` shows them and sets `demo_windows` to true.
+### The website
+
+```bash
+npm install
+npm run deploy:site
+npm run seed:site
+npm run dev:web
+```
+
+`deploy:site` puts a new set of contracts on testnet. `seed:site` creates the database tables, the test accounts and the starting orders, and takes about 25 minutes because it waits for a real posting date to pass. The site needs a Postgres database, a private Vercel Blob store and a free Channels key. [web/.env.example](web/.env.example) lists the variables, which go in `web/.env.local`.
+
+The demo and the website each have their own contracts, with windows of seconds and minutes instead of days. They are set at deployment and cannot be changed later. `get_config` shows them and sets `demo_windows` to true.
 
 The contract tests run with `cargo test`, and `npm run typecheck` checks the client.
 
@@ -103,8 +132,12 @@ The contract tests run with `cargo test`, and `npm run typecheck` checks the cli
 | [contracts/fan-orders](contracts/fan-orders) | The order contract |
 | [contracts/control-account](contracts/control-account) | The account contract for the attestor and the resolver |
 | [contracts/mock-usdc](contracts/mock-usdc) | Mock USDC for the demo, built on the OpenZeppelin fungible token |
+| [contracts/exchange](contracts/exchange) | Swaps a test currency for test dollars and pays the order in one transaction |
+| [contracts/mock-token](contracts/mock-token) | The test currencies |
 | [client/src](client/src) | TypeScript client covering every contract function, using Stellar RPC |
 | [demo](demo) | The four demo orders and the key replacement |
+| [web](web) | The website, in Next.js |
+| [scripts](scripts) | Deployment and starting orders for the website |
 
 ## Who controls the money
 
@@ -117,6 +150,9 @@ If the token refuses a payment to one account, the amount is kept as a credit th
 - The attestor and the resolver are trusted keys. The attestor sets ID flags, confirms boxes, marks parcels delivered and rejects tracking. A dishonest attestor could approve fake IDs or boxes, mark parcels delivered that are not, or reject real tracking. If the attestor stops working, parcels that fans do not confirm end in a refund. A dishonest resolver could decide disputes wrongly. A lost or stolen active key can be replaced with the recovery key. A lost recovery key cannot be restored, and a stolen one gives full control of that role.
 - The function list of a control-account is a list of names. It does not tie the active key to one fan-orders contract.
 - The contracts are unaudited and run on testnet only.
+- The exchange uses fixed rates and test tokens that the site hands out for free. It is not a market.
+- The website shows contract data. Photos, updates, questions, names and delivery addresses live in its database, and addresses are encrypted there.
+- A passkey is tied to this site's address and to the device or password manager that keeps it. Kachee has no way to recover a lost one.
 - An organiser could build a fake record with their own buyer accounts, which raises their cap and lowers their deposit.
 - The contract cannot check that a tracking hash belongs to a real parcel. A false one delays the refund until the attestor rejects it, the fan can open a dispute, or 90 days pass.
 - The guaranteed refund can be below 100%. If nothing is posted, an 80% deposit returns 80% of purchase money plus the locked fees.

@@ -27,5 +27,8 @@
   "exports": "./client/src/index.ts",
   "workspaces": [
     "web"
-  ]
+  ],
+  "overrides": {
+    "axios": "^1.23.0"
+  }
 }
