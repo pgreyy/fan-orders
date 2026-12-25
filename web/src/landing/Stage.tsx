@@ -48,7 +48,7 @@ export function Stage({ lists, all }: { lists: Lists; all: Listed[] }) {
       });
       stop = end;
       running.current = end as never;
-    });
+    }).catch((error) => console.warn("The table didn't start", error));
     return () => { gone = true; running.current = null; stop?.(); };
   }, [router]);
 

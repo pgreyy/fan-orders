@@ -237,7 +237,7 @@ const tags=[
  {e:tag('8 of 40 have their album'),at:()=>V(MX,-.35,MZ+1.9),on:s=>span(LEAVE-.1,LEAVE,s)},
  {e:tag('$20 each'),at:()=>V(you.sx,-.35,you.sz+1.6),on:s=>span(PAY-.05,PAY,s)},
  ...trio.map((t,i)=>({e:tag(['<b>80%</b>first 10 orders','<b>70%</b>after 10 orders','<b>60%</b>after 20 orders'][i]),at:()=>V(t.x,-.25,1.5),on:s=>span(ORGS,ORGS,s)}))];
-let joinT=1;stop.push(()=>{$('tags').textContent=''});
+let joinT=1;stop.push(()=>tags.forEach(g=>g.e.remove()));
 
 
 /* ---------- your stand, and the colours of day and night ---------- */
@@ -320,6 +320,7 @@ layout();measure();
 const end=document.querySelector('.end');
 let raf,last=0,slow=0,n=0;
 function loop(ms){
+  if(!canvas.isConnected)return; // the page has gone, and the clean-up follows
   raf=requestAnimationFrame(loop);const t=ms/1000,dt=Math.min(.05,t-last||.016),real=t-last;last=t;
   const g=where(scrollY);if(cur<0){cur=g;joinT=g>3.1||g<.3?1:0}cur=calm?g:lerp(cur,g,1-Math.exp(-dt*7));
   const e=k=>1-Math.exp(-dt*k);
@@ -410,7 +411,8 @@ if(person){wear(person);made(true)}else{setLook(0);setName($('name').value);made
 label();setTab('open');tabT=1;
 if(location.hash)go(location.hash.slice(1),true);
 
-const end=()=>{dead=true;stop.reverse().forEach(f=>f());canvas.remove();document.body.classList.remove('drag','plain')};
+// React has already taken the page away when this runs, so nothing here may look an element up again.
+const end=()=>{dead=true;stop.reverse().forEach(f=>{try{f()}catch(e){console.warn('Clean-up step failed',e)}});canvas.remove();document.body.classList.remove('drag','plain')};
 /** New facts from outside: the account was restored, the currency changed, or taps were loaded. */
 end.update=next=>{
   if('person'in next&&next.person?.address!==person?.address){person=next.person;if(person){wear(person);made(true)}else made(false);label();refit()}

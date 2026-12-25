@@ -1,14 +1,11 @@
 import type { Metadata, Viewport } from "next";
-import { Figtree, Gabarito } from "next/font/google";
 import type { ReactNode } from "react";
 import { SessionProvider } from "@/client/session";
 import { getCurrency, viewer } from "@/server/queries";
 import { Header } from "@/ui/Header";
+import { fonts } from "@/ui/fonts";
 import "@/styles/design.css";
 import "@/styles/pages.css";
-
-const gabarito = Gabarito({ subsets: ["latin", "latin-ext"], weight: ["600", "700", "800"], variable: "--gabarito", display: "swap" });
-const figtree = Figtree({ subsets: ["latin", "latin-ext"], weight: ["400", "600", "700"], variable: "--figtree", display: "swap" });
 
 const description = "Kachee is where fans join one big order and split the shipping. A fellow fan does the buying, and puts down a deposit that pays you back if they disappear.";
 export const metadata: Metadata = {
@@ -27,7 +24,7 @@ export default async function Layout({ children }: { children: ReactNode }) {
   const [person, currency] = await Promise.all([viewer(), getCurrency()]);
   const me = person && { address: person.address, name: person.name, look: person.look };
   return (
-    <html lang="en" className={`${gabarito.variable} ${figtree.variable}`} suppressHydrationWarning>
+    <html lang="en" className={fonts} suppressHydrationWarning>
       <head><script dangerouslySetInnerHTML={{ __html: MODE }} /></head>
       <body>
         <SessionProvider person={me} chosen={currency}>
