@@ -6,14 +6,19 @@ Written by `npm run demo` on 2026-12-25. Stellar **testnet** only.
 
 | Contract | ID |
 |---|---|
-| fan-orders | [CDKP6XPUEUMP2O3SLTC7WOR26UFMC6DXDVHVVY4CC52HODVMI7O76GRL](https://stellar.expert/explorer/testnet/contract/CDKP6XPUEUMP2O3SLTC7WOR26UFMC6DXDVHVVY4CC52HODVMI7O76GRL) |
-| MOCK USDC, a test token with no value | [CBD26YFBNY52SEMQM7GFKDTAATQLOQWAERDMN3N2MIFJYSBMHSOFMIG7](https://stellar.expert/explorer/testnet/contract/CBD26YFBNY52SEMQM7GFKDTAATQLOQWAERDMN3N2MIFJYSBMHSOFMIG7) |
+| fan-orders | [CAR53CK3DH4RQ4DKCV7PS5VUFE5DBGE7Y3XQS2JKVHWVGBK2OMXE4AUB](https://stellar.expert/explorer/testnet/contract/CAR53CK3DH4RQ4DKCV7PS5VUFE5DBGE7Y3XQS2JKVHWVGBK2OMXE4AUB) |
+| control-account for the attestor | [CBQQ6IRQ6QT3FWF6GCL443KVS7SKH4LA2O3BUC6LQRY2NC4YMKYWBNFE](https://stellar.expert/explorer/testnet/contract/CBQQ6IRQ6QT3FWF6GCL443KVS7SKH4LA2O3BUC6LQRY2NC4YMKYWBNFE) |
+| control-account for the resolver | [CDTYANNEA6HHLK4LJF66XOL4EPSEL2GE3A54MID4NQH2GQ2QIN24XPSM](https://stellar.expert/explorer/testnet/contract/CDTYANNEA6HHLK4LJF66XOL4EPSEL2GE3A54MID4NQH2GQ2QIN24XPSM) |
+| MOCK USDC, a test token with no value | [CAWEKOBQWGNEBDJEUIWAK2K56LTTD467YXIXFE5CVMU4JG6OPTNFFW7L](https://stellar.expert/explorer/testnet/contract/CAWEKOBQWGNEBDJEUIWAK2K56LTTD467YXIXFE5CVMU4JG6OPTNFFW7L) |
 
 | Deployment step | Transaction |
 |---|---|
-| Upload fan-orders Wasm (`e87590c12297487e2ba6efedd54123c2530daf732c745e122eb3115f2c435c93`) | [ddb7cff0966a06dcac2c10f5d01bc25426d5f42bbbfbaace0143d4d3cca23b1d](https://stellar.expert/explorer/testnet/tx/ddb7cff0966a06dcac2c10f5d01bc25426d5f42bbbfbaace0143d4d3cca23b1d) |
-| Deploy fan-orders | [f382089192266a0a576042e92828ba1076f6dc0c6b0866a4c68d6fa77b9b8fbe](https://stellar.expert/explorer/testnet/tx/f382089192266a0a576042e92828ba1076f6dc0c6b0866a4c68d6fa77b9b8fbe) |
-| Deploy mock USDC | [8fc41558326ed84b73335c069ca779839fa2e37e7b82f526d73857459f7f9cb0](https://stellar.expert/explorer/testnet/tx/8fc41558326ed84b73335c069ca779839fa2e37e7b82f526d73857459f7f9cb0) |
+| Upload fan-orders Wasm (`e87590c12297487e2ba6efedd54123c2530daf732c745e122eb3115f2c435c93`) | [90946626bbb14925e42fbc9d7a13154c8d2e7aa349664b5408bd90baee46ca04](https://stellar.expert/explorer/testnet/tx/90946626bbb14925e42fbc9d7a13154c8d2e7aa349664b5408bd90baee46ca04) |
+| Deploy fan-orders | [14eca0565a93bc472cd438d2f4bb212efb1bb297225e26d4235637b1f442f025](https://stellar.expert/explorer/testnet/tx/14eca0565a93bc472cd438d2f4bb212efb1bb297225e26d4235637b1f442f025) |
+| Upload control-account Wasm (`27da05c6a7e4b3a0343521e2afc0305665312c9d3a9ff07aa1fafa95d25eeca5`) | [a3d965b060f337b4fad71c409f840aa6530e427a08d1b5b3c9fd7755da6e8b49](https://stellar.expert/explorer/testnet/tx/a3d965b060f337b4fad71c409f840aa6530e427a08d1b5b3c9fd7755da6e8b49) |
+| Deploy attestor control-account | [367235825ca8c01d0ceb42b29423222eea7e858378d7efb0b8722ad7ae62e898](https://stellar.expert/explorer/testnet/tx/367235825ca8c01d0ceb42b29423222eea7e858378d7efb0b8722ad7ae62e898) |
+| Deploy resolver control-account | [fe56e6d27ffd16036ed987d7a65f40bd797a750cf25fd35a63c2467615fd54fa](https://stellar.expert/explorer/testnet/tx/fe56e6d27ffd16036ed987d7a65f40bd797a750cf25fd35a63c2467615fd54fa) |
+| Deploy mock USDC | [83c19a8e11336b5372c3d48f587392649f872c2d2e48b97ab7001be0f733e67c](https://stellar.expert/explorer/testnet/tx/83c19a8e11336b5372c3d48f587392649f872c2d2e48b97ab7001be0f733e67c) |
 
 | Demo window | Seconds |
 |---|---|
@@ -34,9 +39,9 @@ Order number 1. 3 of 10 needed fans joined. All 3 got their full 22.4 back. Mone
 
 | Step | Transaction |
 |---|---|
-| Organiser opens the order (minimum 10 fans): K-pop album 18 + 2 group shipping | [0a54681a9b01…](https://stellar.expert/explorer/testnet/tx/0a54681a9b0179ba153449fea72c2fd3721233fe5289ea5969c072fba70a8a50) |
-| 3 fans join, 22.4 each (first of 3 transactions) | [792c17ace17d…](https://stellar.expert/explorer/testnet/tx/792c17ace17d03bf2bf5720c238611abb3a15c51abd850d67ed9990ca1ff7af2) |
-| A fan triggers the refunds for everyone | [8af71550b90d…](https://stellar.expert/explorer/testnet/tx/8af71550b90d12e4d585b00760b85caa2ca53379c666e7211b7ed6d58a00733f) |
+| Organiser opens the order (minimum 10 fans): K-pop album 18 + 2 group shipping | [3c4daa05d34d…](https://stellar.expert/explorer/testnet/tx/3c4daa05d34df6fd28f37bc405370999c22a646af4bde4763a19c4e6747fe33b) |
+| 3 fans join, 22.4 each (first of 3 transactions) | [f9c150145f6b…](https://stellar.expert/explorer/testnet/tx/f9c150145f6b695c73658842d22531efe85517832460a37e6726554ad4802b22) |
+| A fan triggers the refunds for everyone | [643dbbb3beeb…](https://stellar.expert/explorer/testnet/tx/643dbbb3beeb862f7a87abdec334b99b247e98efb8f7c3dc5cffdbee90984d46) |
 
 ## Order B: successful, 20 fans and one backer
 
@@ -44,21 +49,21 @@ Order number 3. All 20 parcels completed. The backer got the 160 deposit back pl
 
 | Step | Transaction |
 |---|---|
-| Organiser opens the order (minimum 20 fans): K-pop album 18 + 2 group shipping | [4d4fd1567076…](https://stellar.expert/explorer/testnet/tx/4d4fd1567076b6cbddd766917fe0b9b2e2674ca29d6cf98f887ce35c6c2868d1) |
-| 20 fans join, 22.4 each (first of 20 transactions) | [8dea666bb0af…](https://stellar.expert/explorer/testnet/tx/8dea666bb0af51a22fd8553fc1f0db5b96ac9394d5ef1bf35cddc1b6b466fe80) |
-| Backer puts 160 into the deposit | [853da56d78e2…](https://stellar.expert/explorer/testnet/tx/853da56d78e2f1dab14c205cbc8a4748a1721e682b8c16da0e6816559bc8bf63) |
-| Organiser puts 160 into the deposit, which releases the purchase money | [bd30c40ba109…](https://stellar.expert/explorer/testnet/tx/bd30c40ba1092bf156bd216c195a28f68a2ae690d24e3c820ddaf97a1c1449e7) |
-| Receipt hash recorded | [a8018446307b…](https://stellar.expert/explorer/testnet/tx/a8018446307bb7fd61f653e0ec7b74e46c64d00903b08e973f8a40316552682e) |
-| Box photo hash recorded | [cc11fa838ee9…](https://stellar.expert/explorer/testnet/tx/cc11fa838ee93ca098e6ecf8460567757cb24c211167a95774fdc758ac7e29fa) |
-| Attestor confirms the box | [9aba71110a62…](https://stellar.expert/explorer/testnet/tx/9aba71110a6213f29d160e770d9f8567572a6cfeb06e47310592401714d20ece) |
-| Organiser requests 3 home postage from 20 fans | [39ed24fa0397…](https://stellar.expert/explorer/testnet/tx/39ed24fa0397eb28b0e63e1c259f2569b40fc87714e153d1bf13c83932b7c25f) |
-| 20 fans pay postage (first of 20 transactions) | [3fbf8d54b048…](https://stellar.expert/explorer/testnet/tx/3fbf8d54b048a53c5f70bb33cc3806e46ead5adbda34f892c0e9b803de1ba387) |
-| Postage released for 10 parcels | [692169f6ab32…](https://stellar.expert/explorer/testnet/tx/692169f6ab32c5cf62e3181b976b86c10cef367721276416e575cb59bd66b37f) |
-| Organiser submits tracking for 10 parcels | [7c2b37beb6c8…](https://stellar.expert/explorer/testnet/tx/7c2b37beb6c83ce1e31d7dca038d8d5df9eba610d08bc39ab0ab118d37780dc4) |
-| Postage released for 10 parcels | [72c204f18b76…](https://stellar.expert/explorer/testnet/tx/72c204f18b768dc6c1ce4eea0dab83689f82a65a1d9789db5659364d8aaf096a) |
-| Organiser submits tracking for 10 parcels | [e886ab8f38be…](https://stellar.expert/explorer/testnet/tx/e886ab8f38be4b0956545103554199453359ebba5f7087f5cabdaaa1db687b05) |
-| 20 fans confirm their parcels (first of 20 transactions) | [b87e5ff8fb7e…](https://stellar.expert/explorer/testnet/tx/b87e5ff8fb7e049ac09c3b497145301e120cdd836005b3495d57a129ed2077e1) |
-| Order closed, deposit returned to its owners | [6f4c47ad2033…](https://stellar.expert/explorer/testnet/tx/6f4c47ad20336871f2898835d3a690be14c6bc9f5ba8437fb79b53abb2990c9a) |
+| Organiser opens the order (minimum 20 fans): K-pop album 18 + 2 group shipping | [7018d64d4436…](https://stellar.expert/explorer/testnet/tx/7018d64d44364b295d14692869303fcaa8d4d1eda36313594a90057045d017f0) |
+| 20 fans join, 22.4 each (first of 20 transactions) | [11c6876f8274…](https://stellar.expert/explorer/testnet/tx/11c6876f8274bf73fa6de54793a8352d3baf8e548e2d7e898d3f7642967f6279) |
+| Backer puts 160 into the deposit | [e391c595b270…](https://stellar.expert/explorer/testnet/tx/e391c595b27047953385d69a985744da6c34a85c8508fc5979885042721db3fa) |
+| Organiser puts 160 into the deposit, which releases the purchase money | [b62d151d192a…](https://stellar.expert/explorer/testnet/tx/b62d151d192a9bf49b52239a125e9205410e3df78cfcca3fb01e34091678ad52) |
+| Receipt hash recorded | [26e4b98e9eed…](https://stellar.expert/explorer/testnet/tx/26e4b98e9eedd4dbda11b2b6d66e05545aec38def420ff9da4c6c9172fe40d83) |
+| Box photo hash recorded | [05a7aeca9fbc…](https://stellar.expert/explorer/testnet/tx/05a7aeca9fbc16323a7c3defd812be04702679ccbe175b8662818eb6fde5a107) |
+| Attestor confirms the box | [eb0c1e104f37…](https://stellar.expert/explorer/testnet/tx/eb0c1e104f3701e6d2bcadf7a65d179c8e246b959425615319a79874c09e7a9e) |
+| Organiser requests 3 home postage from 20 fans | [45398f2ce3ea…](https://stellar.expert/explorer/testnet/tx/45398f2ce3ea8fa87ba292c7dd4f453f16f3b5b0a3eb58988993979f5b62fd1d) |
+| 20 fans pay postage (first of 20 transactions) | [f2be02c86b8d…](https://stellar.expert/explorer/testnet/tx/f2be02c86b8d265fa857aeaccfe23f56125ab95a94cda549911f68380a7377d8) |
+| Postage released for 10 parcels | [9c0da6c799ed…](https://stellar.expert/explorer/testnet/tx/9c0da6c799ed7669b9414750cba4cc6149cd80fa2baf0c1d2a79ded828127d04) |
+| Organiser submits tracking for 10 parcels | [82a79c1e972a…](https://stellar.expert/explorer/testnet/tx/82a79c1e972a29f44d7af3a138ff68f06ce27ca7fd36ccbf8c75f151efb62332) |
+| Postage released for 10 parcels | [8951812759fd…](https://stellar.expert/explorer/testnet/tx/8951812759fd073bc001adbfefc7ae29b283c3744153fc404103de5b25fbf831) |
+| Organiser submits tracking for 10 parcels | [867c96a4d637…](https://stellar.expert/explorer/testnet/tx/867c96a4d6378011781e5dc24bc0618033ec9e21ff6ee1fbfbab72f3e6992d53) |
+| 20 fans confirm their parcels (first of 20 transactions) | [a88494cfd8ec…](https://stellar.expert/explorer/testnet/tx/a88494cfd8ec47823d57797ec9fa4a97b246e5b1781ac5b2ab5487a60c0ddb3b) |
+| Order closed, deposit returned to its owners | [698b311cf77c…](https://stellar.expert/explorer/testnet/tx/698b311cf77c6188b79e1ea41d2b8fdaa423a921710d15fceaa2b7e7ee9b562e) |
 
 ## Order C: one disputed parcel, refunded
 
@@ -66,15 +71,25 @@ Order number 2. 4 parcels completed. The disputing fan got 20 plus 2.4 locked fe
 
 | Step | Transaction |
 |---|---|
-| Organiser opens the order (minimum 5 fans): K-pop album 18 + 2 group shipping | [3e0df28a0757…](https://stellar.expert/explorer/testnet/tx/3e0df28a0757f6dc840fefee07c23e384248c1469741d86f52c905c2d29db6c0) |
-| 5 fans join, 22.4 each (first of 5 transactions) | [4849acd98ceb…](https://stellar.expert/explorer/testnet/tx/4849acd98ceb8a2e7d3783c6428ec3ec99e7eb6ad0a8e610331d920565498ab3) |
-| Organiser puts 80 into the deposit, which releases the purchase money | [852d9943faf9…](https://stellar.expert/explorer/testnet/tx/852d9943faf9a58c0883fd80fbe7b0bfd8b6bfeed47fa23a554da9e090bb5366) |
-| Organiser submits tracking for 5 parcels | [176f732f858b…](https://stellar.expert/explorer/testnet/tx/176f732f858b960380f5c9e53ff22fccb7409872790793168eea18b68e19b172) |
-| 4 fans confirm their parcels (first of 4 transactions) | [894484fba5fd…](https://stellar.expert/explorer/testnet/tx/894484fba5fd87738f8b50cd7ef1648a13970a85396433c6a0f04b623d707d38) |
-| Attestor marks the last parcel delivered | [5814982f57ed…](https://stellar.expert/explorer/testnet/tx/5814982f57ed8338256521072455149e9ca41b066c256864c4739191d8a4ffa6) |
-| Fan disputes the parcel | [11cc0c958e28…](https://stellar.expert/explorer/testnet/tx/11cc0c958e2884833bbac776cb4b4374762625b3ce29d344fe2867dfa4ae9ec2) |
-| Resolver decides for the fan, refund paid from the deposit | [132db721f09c…](https://stellar.expert/explorer/testnet/tx/132db721f09c4cff94c319d77464e7527785ca2f76eca75b17dafd3f1a1d0791) |
-| Order closed, deposit returned to its owners | [e21a7ceae102…](https://stellar.expert/explorer/testnet/tx/e21a7ceae10237bbda35fe89759a3d65146b5192cf6b68b49df01974251667fb) |
+| Organiser opens the order (minimum 5 fans): K-pop album 18 + 2 group shipping | [06f52c886035…](https://stellar.expert/explorer/testnet/tx/06f52c8860350e26afac1450380fc65c940a4bbb14456c4641e2556d232b22e7) |
+| 5 fans join, 22.4 each (first of 5 transactions) | [358d6d1198b1…](https://stellar.expert/explorer/testnet/tx/358d6d1198b1f7161b29faa62da5457518229638942faa32beb0c3a452228430) |
+| Organiser puts 80 into the deposit, which releases the purchase money | [4fb69228bb1d…](https://stellar.expert/explorer/testnet/tx/4fb69228bb1db9322c82998047b8e73aef39a9cc4dcc3f93db4236832e58e5e2) |
+| Organiser submits tracking for 5 parcels | [23d066d9c234…](https://stellar.expert/explorer/testnet/tx/23d066d9c23445a4b133c20e2f891a7cbedde01ba48655743f86dc101dade206) |
+| 4 fans confirm their parcels (first of 4 transactions) | [90f8a524f0f4…](https://stellar.expert/explorer/testnet/tx/90f8a524f0f4a969dd3a59c567d27666513e16c0ae0d07f8c4a961a3217bf56a) |
+| Attestor marks the last parcel delivered | [bbf2ff1ff576…](https://stellar.expert/explorer/testnet/tx/bbf2ff1ff576e5ad16a44b8a771f06a13f17e190fb80958c096ba9df348689a0) |
+| Fan disputes the parcel | [575f57d9cf4f…](https://stellar.expert/explorer/testnet/tx/575f57d9cf4f90841217c4fc523c295f5221656552e86de578e393f43bdd618b) |
+| Resolver decides for the fan, refund paid from the deposit | [5a3893674be8…](https://stellar.expert/explorer/testnet/tx/5a3893674be871c9a2d0b27c03e7304db174e28b21fb56192751d9a94a2d0cd5) |
+| Order closed, deposit returned to its owners | [71599fb4677c…](https://stellar.expert/explorer/testnet/tx/71599fb4677c81e8ca80db9d5834bc10036a767b0bdec14e2c8571b482dbb16b) |
+
+## Key replacement: attestor's active key
+
+The recovery key replaced the active key. The old key was refused and the new key was accepted. The new key also confirmed the box in order D.
+
+| Step | Transaction |
+|---|---|
+| Recovery key replaces the active key | [843c525d636a…](https://stellar.expert/explorer/testnet/tx/843c525d636a57270c4f9b6aa4ba83f502f6e226d8ceb2530756def7e9d32d20) |
+| Old key signs an ID flag: refused, the transaction failed | [9a5f197fc2c4…](https://stellar.expert/explorer/testnet/tx/9a5f197fc2c4b3fa4d6bcd88a5857c8a3d4db75b17831f6437af86cb0308494b) |
+| New key signs the same ID flag: accepted | [e040abbaf742…](https://stellar.expert/explorer/testnet/tx/e040abbaf742434a3764440c97700deddd39217db7aebe90ffd619576f53e83a) |
 
 ## Order D: organiser from order B vanishes after 8 of 40 parcels
 
@@ -82,20 +97,20 @@ Order number 4. 20 fans bought the K-pop album and 20 the sealed Japanese card b
 
 | Step | Transaction |
 |---|---|
-| Organiser opens the order (minimum 40 fans): K-pop album 18 + 2 group shipping, sealed Japanese card box 17 + 3 group shipping | [6b9c1eecbc2d…](https://stellar.expert/explorer/testnet/tx/6b9c1eecbc2d673d482c8cedd013ed5039fb488e85a76113d41205641e027d22) |
-| 40 fans join, 22.4 each (first of 40 transactions) | [5f9ef6687823…](https://stellar.expert/explorer/testnet/tx/5f9ef6687823bc537538d632772e7ff6e17fce795924d631d4262106b3b942a8) |
-| Organiser puts 640 into the deposit, which releases the purchase money | [514d5af6371f…](https://stellar.expert/explorer/testnet/tx/514d5af6371f47aadbfcb6d8931af132ce6c84a4b79895ec8227091bdda9d15f) |
-| Box photo hash recorded | [8da4544d4b37…](https://stellar.expert/explorer/testnet/tx/8da4544d4b375337a034a0d55eb5d3f6a96605e2552cb8faa2943d0c9e2877b7) |
-| Attestor confirms the box | [a80539755df7…](https://stellar.expert/explorer/testnet/tx/a80539755df774b98a5ccc195f6cfa69399642a4ebe0d42a67b8692c77f53e9b) |
-| Organiser requests 3 home postage from 20 fans | [9940f9e8f619…](https://stellar.expert/explorer/testnet/tx/9940f9e8f619dd1164deb24a08066e96bcb5ca3b1d0e386f0de136190a5125ba) |
-| Organiser requests 3 home postage from 20 fans | [e1f6aba8ef04…](https://stellar.expert/explorer/testnet/tx/e1f6aba8ef04f6686c387c87ec5744140a25e057caa7645ec2f22aaa4bb8d0e4) |
-| 40 fans pay postage (first of 40 transactions) | [690653e21c3c…](https://stellar.expert/explorer/testnet/tx/690653e21c3c35e401b67ce0729976291b3d8899ef2c1d5588789f8a7df709f2) |
-| Postage released for 8 parcels | [50576e6692d5…](https://stellar.expert/explorer/testnet/tx/50576e6692d5697157e5f8f6adacb9779544d17e4e791970b89ec6cfec62f817) |
-| Organiser submits tracking for 8 parcels | [4ab1f3327a15…](https://stellar.expert/explorer/testnet/tx/4ab1f3327a1526a432e85e44b2d1ff3db8c928c12bfeee1843294a93539cc8e5) |
-| 8 fans confirm their parcels (first of 8 transactions) | [933e48812a07…](https://stellar.expert/explorer/testnet/tx/933e48812a07674f4539befc6f8ee6b4246408e90d36414159d0fa8ddc90359e) |
-| A waiting fan declares the default | [cd6325168602…](https://stellar.expert/explorer/testnet/tx/cd6325168602846c920abffe4320209b52195836716a703d1b33c796234b6bca) |
-| Default batch 1 | [6c4b0bf9d96f…](https://stellar.expert/explorer/testnet/tx/6c4b0bf9d96f0d9736a4dfda8891aef789b80177a83ec295a6a649d78d1882a9) |
-| Default batch 2 | [2569d442db3d…](https://stellar.expert/explorer/testnet/tx/2569d442db3d1e92b9c893f2e276dcb180740a28aa328f54dd494da1220340ce) |
-| Default batch 3 | [c90b583d007d…](https://stellar.expert/explorer/testnet/tx/c90b583d007da051796d6e209308aaeb55896c4d54b3b574c80819014f08279d) |
-| Default batch 4, all fans paid | [2f819ade59c7…](https://stellar.expert/explorer/testnet/tx/2f819ade59c78a6ca91b42b8d3c584a47006d30018d6c3ac2b23e5b179897706) |
-| Order closed, deposit returned to its owners | [b45395277722…](https://stellar.expert/explorer/testnet/tx/b45395277722ccc68730906dfe7e05aac87fe475c25a2146eb48c8af49e86a13) |
+| Organiser opens the order (minimum 40 fans): K-pop album 18 + 2 group shipping, sealed Japanese card box 17 + 3 group shipping | [2a227b39f932…](https://stellar.expert/explorer/testnet/tx/2a227b39f932a92f948d5d5b63aefe71abd100dc05c9039acf05966148d7ff93) |
+| 40 fans join, 22.4 each (first of 40 transactions) | [ef9fbffff938…](https://stellar.expert/explorer/testnet/tx/ef9fbffff938f201ae45b449f28de5f49c5e5dd4b6420c73de498a1f73bd24dc) |
+| Organiser puts 640 into the deposit, which releases the purchase money | [60915b35b391…](https://stellar.expert/explorer/testnet/tx/60915b35b3912f16e0c01e1618f69fddb27c95237817a24728855f54d1f952a4) |
+| Box photo hash recorded | [a1160e15657f…](https://stellar.expert/explorer/testnet/tx/a1160e15657f2fd8e5f2b06d88a86c163ff2486ebed461ceddd1d7091e6e8a9e) |
+| Attestor confirms the box | [ce79b2a025c3…](https://stellar.expert/explorer/testnet/tx/ce79b2a025c339e8a5e28b437c29dba4eb4283c19c43c558d1fdc0eae957cb36) |
+| Organiser requests 3 home postage from 20 fans | [ef06d2d6c60a…](https://stellar.expert/explorer/testnet/tx/ef06d2d6c60ae4abc0cca48af9fbc2d976239d4caa2d85131402c20b6ae2d594) |
+| Organiser requests 3 home postage from 20 fans | [70ad455c74e5…](https://stellar.expert/explorer/testnet/tx/70ad455c74e54dfe810a5213b1538a04691a6fda7b1ef06506ace76c72010b3b) |
+| 40 fans pay postage (first of 40 transactions) | [c9d8d6dd2aa2…](https://stellar.expert/explorer/testnet/tx/c9d8d6dd2aa2fe5da016709818cca100b48977776b6f08a4294c952aed3214d9) |
+| Postage released for 8 parcels | [d5dea5f169c9…](https://stellar.expert/explorer/testnet/tx/d5dea5f169c9c2195caae4ea07bcd894aa12391e98c5ee2e42f6c16381eb460d) |
+| Organiser submits tracking for 8 parcels | [6deefb914469…](https://stellar.expert/explorer/testnet/tx/6deefb914469ef054e3af14ccc7d4f2f8de14ddcc34991d622fcf102aebf9975) |
+| 8 fans confirm their parcels (first of 8 transactions) | [f4332a2a27a0…](https://stellar.expert/explorer/testnet/tx/f4332a2a27a0456062a44c15ae1b6e613428f8390e8da8115de798ad4289eacc) |
+| A waiting fan declares the default | [a537ca41bc99…](https://stellar.expert/explorer/testnet/tx/a537ca41bc9960d4431a5b6a7d7de82f5e9dd58c35836b4b5d35be60fa0b8a73) |
+| Default batch 1 | [d5ffb7a39c77…](https://stellar.expert/explorer/testnet/tx/d5ffb7a39c7744b0b4acbb924defb37dfb06a61299d487e925a12a713e12d22d) |
+| Default batch 2 | [3db28fcddc42…](https://stellar.expert/explorer/testnet/tx/3db28fcddc42d670fe39761bd835fbee264dfa478498220a0d8fd2fb4a8208b0) |
+| Default batch 3 | [eedd277f8de3…](https://stellar.expert/explorer/testnet/tx/eedd277f8de3322318d52d28a62868a1546d06e428597dd08a4e86bdc7e81aed) |
+| Default batch 4, all fans paid | [16552bd68b65…](https://stellar.expert/explorer/testnet/tx/16552bd68b65aa88fa91e90786dad50d7ec5d8c4374faa70980fa2a7e251a307) |
+| Order closed, deposit returned to its owners | [7916e5af4ec0…](https://stellar.expert/explorer/testnet/tx/7916e5af4ec07ca3ebe6628232041245cba58808fa153bf71cc00e69374ded79) |
