@@ -1,0 +1,9 @@
+# AGENTS.md
+
+Start command:
+
+```bash
+npm run demo
+```
+
+It builds what is missing, deploys to Stellar testnet and runs the four demo orders. It needs Rust, Node.js 22.12 or newer and the Stellar CLI 30 or newer.
