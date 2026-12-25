@@ -16,6 +16,7 @@ import { Client as Bindings, Errors } from "./bindings.js";
 
 export { Bindings, Errors };
 export { ControlAccountClient, ControlKey, controlConstructorArgs } from "./control.js";
+export { ExchangeClient, ExchangeErrors, RATE_SCALE, exchangeConstructorArgs } from "./exchange.js";
 export { Parcel, RefundReason, Status } from "./bindings.js";
 export type {
   Backer, Config, Extension, Fan, Item, Order, PostageRequest, Quote, Terms, Tracking, Windows,

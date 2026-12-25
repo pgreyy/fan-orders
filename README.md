@@ -22,7 +22,7 @@ A fan organiser collects money from fans in many countries, buys K-pop merch or 
 
 ## The rules
 
-**Deposit.** 80% of purchase money. It drops to 70% after 3 completed orders and 60% after 10.
+**Deposit.** 80% of purchase money. It drops to 70% after 10 completed orders and 60% after 20, and never goes lower.
 
 **Order cap.** The cap is twice the organiser's largest completed order, never below 500 USDC and never above 5,000 USDC. It covers the purchase money of all the organiser's orders together, except orders that are closed or refunded.
 

@@ -1,7 +1,7 @@
 [workspace]
 resolver = "2"
-members = ["contracts/control-account", "contracts/fan-orders"]
-exclude = ["contracts/mock-usdc"]
+members = ["contracts/control-account", "contracts/exchange", "contracts/fan-orders"]
+exclude = ["contracts/mock-token", "contracts/mock-usdc"]
 
 [profile.release]
 opt-level = "z"

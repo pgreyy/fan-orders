@@ -478,3 +478,19 @@ fn date_limits_and_refused_payment() {
     s.check_money();
     assert_eq!(s.balance(&s.contract.address), 0);
 }
+
+#[test]
+fn deposit_ladder() {
+    let s = setup(0, 1, 0);
+    for (completed_orders, bps) in [(0, 8_000), (9, 8_000), (10, 7_000), (19, 7_000), (20, 6_000)] {
+        let record = Record { completed_orders, largest_completed: 0, defaulted: false };
+        s.env.as_contract(&s.contract.address, || {
+            write(&s.env, &DataKey::Record(s.organiser.clone()), &record)
+        });
+        let id = s.contract.open_order(
+            &s.organiser,
+            &terms(&s.env, &s.token.address, 1, PRICE, SHIPPING, FEE),
+        );
+        assert_eq!(s.contract.get_order(&id).deposit_bps, bps);
+    }
+}

@@ -127,8 +127,8 @@ impl FanOrders {
         let id: u64 = env.storage().instance().get(&DataKey::OrderCount).unwrap_or(0) + 1;
         env.storage().instance().set(&DataKey::OrderCount, &id);
         let deposit_bps = match record.completed_orders {
-            0..=2 => 8_000,
-            3..=9 => 7_000,
+            0..=9 => 8_000,
+            10..=19 => 7_000,
             _ => 6_000,
         };
         let order = Order {

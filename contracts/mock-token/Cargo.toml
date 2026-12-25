@@ -1,0 +1,27 @@
+# Separate workspace: the OpenZeppelin Stellar 0.8 crates target soroban-sdk 28,
+# while the other contracts use soroban-sdk 30.
+[package]
+name = "mock-token"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+doctest = false
+
+[dependencies]
+soroban-sdk = "28"
+stellar-tokens = "0.8.0"
+
+[workspace]
+
+[profile.release]
+opt-level = "z"
+overflow-checks = true
+debug = 0
+strip = "symbols"
+debug-assertions = false
+panic = "abort"
+codegen-units = 1
+lto = true
