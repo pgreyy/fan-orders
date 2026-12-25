@@ -28,6 +28,14 @@ const quietly = async <T,>(call: () => Promise<T>): Promise<T | null> => {
   try { return await call(); } catch (error) { if (error instanceof Cancelled) return null; throw error; }
 };
 
+/** After signing up or logging in, back to the order they came from. */
+export function goBack<T>(me: T, open: (path: string) => void): T {
+  const path = me && sessionStorage.getItem("kachee-back");
+  sessionStorage.removeItem("kachee-back");
+  if (path?.startsWith("/")) setTimeout(() => open(path), 1_400);
+  return me;
+}
+
 export function SessionProvider({ person, chosen, children }: { person: Me | null; chosen: Currency; children: ReactNode }) {
   const router = useRouter();
   const [me, setMe] = useState(person);

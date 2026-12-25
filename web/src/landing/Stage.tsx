@@ -2,7 +2,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { api } from "@/client/api";
-import { useSession, type Stand } from "@/client/session";
+import { goBack, useSession, type Stand } from "@/client/session";
 import type { Currency } from "@/ui/money";
 import type { Listed, Lists, Tab } from "./cards";
 
@@ -15,13 +15,7 @@ export function Stage({ lists, all }: { lists: Lists; all: Listed[] }) {
   useEffect(() => {
     let stop: (() => void) | undefined, gone = false;
     const s = () => now.current;
-    /** After signing up, back to the order they came from. */
-    const back = <T,>(me: T) => {
-      const path = me && sessionStorage.getItem("kachee-back");
-      sessionStorage.removeItem("kachee-back");
-      if (path?.startsWith("/")) setTimeout(() => router.push(path), 1_400);
-      return me;
-    };
+    const back = <T,>(me: T) => goBack(me, router.push);
     import("./scene").then(({ mount }) => {
       if (gone) return;
       const { lists: copy, all: everything } = structuredClone(first.current);

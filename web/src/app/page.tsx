@@ -28,9 +28,11 @@ export default async function Home() {
 <div id="tale">
 <section className="step hero" id="top"><div className="hold"><div data-s="0">
 <h1><span>Order from Korea</span> <span>and Japan, together</span></h1>
-<p>Kachee is where fans join one big order and split the shipping. A fellow fan does the buying, and puts down a deposit that pays you back if they disappear.</p>
+<p className="on-wide">Kachee is where fans join one big order and split the shipping. A fellow fan does the buying, and puts down a deposit that pays you back if they disappear.</p>
+<p className="on-phone"><span>Split the shipping with other fans.</span> <span>A locked deposit protects your money.</span></p>
+<Link className="btn red on-phone" id="browse" href="/orders">Browse orders</Link>
 <form id="find" role="search"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.500 4a6.500 6.500 0 1 1 0 13 6.500 6.500 0 0 1 0-13zM15.500 15.500L21 21" fill="none" stroke="currentColor" strokeWidth="2.600" strokeLinecap="round"/></svg><input id="q" type="search" autoComplete="off" placeholder="What are you looking for?" aria-label="What are you looking for?" /></form>
-<div id="hits" aria-live="polite" dangerouslySetInnerHTML={{ __html: hitsHtml(all.slice(0, 5), currency) }} />
+<div id="hits" aria-live="polite" dangerouslySetInnerHTML={{ __html: hitsHtml(all.slice(0, 3), currency) }} />
 </div></div></section>
 
 <section className="step " id="story"><div className="hold"><div className="card" data-s="1">
@@ -76,8 +78,9 @@ export default async function Home() {
 <fieldset className="seg" aria-label="Show looks for"><label><input type="radio" name="group" value="women" /><span>Women</span></label><label><input type="radio" name="group" value="men" /><span>Men</span></label><label><input type="radio" name="group" value="all" defaultChecked /><span>All</span></label></fieldset>
 <div className="pick"><button type="button" id="prev" aria-label="Previous look"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"/></svg></button><span id="count" aria-live="polite">Look 1</span><button type="button" id="next" aria-label="Next look"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"/></svg></button></div>
 <label htmlFor="name">Your name</label><input id="name" maxLength={14} autoComplete="off" placeholder="What should fans call you?" required />
-<button className="btn red" id="sign">Sign up with your fingerprint</button>
-<button className="linkbtn" type="button" id="already">I already have a stand</button>
+<button className="btn red" id="sign">Sign up</button>
+<p className="small" id="how">Use your fingerprint, face or screen lock. No password.</p>
+<button className="linkbtn" type="button" id="already">Already signed up? Log in</button>
 </form>
 <div id="made" hidden aria-live="polite"><h2 id="hi">You&apos;re in</h2><p>Your stand is on the table. Pick the order you want to join first.</p><div className="row"><Link className="btn red" id="toOrders" href="/orders">Find your first order</Link></div><button className="linkbtn" id="again" type="button">Change my stand</button></div>
 </div></div></section>
@@ -88,7 +91,7 @@ export default async function Home() {
 <div className="head"><h2>Paying is the easy part</h2></div>
 <div className="pays">
 <article className="pay3"><div><Flat id="globe" /></div><div><h3>Pay in your own currency</h3><p>Your money is swapped to dollars as you join, in the same step.</p></div></article>
-<article className="pay3"><div><Flat id="finger" /></div><div><h3>Sign up with your fingerprint</h3><p>There&apos;s no password and no secret words to write down.</p></div></article>
+<article className="pay3"><div><Flat id="finger" /></div><div><h3>Sign up without a password</h3><p>Use your fingerprint, face or screen lock.</p></div></article>
 <article className="pay3"><div><Flat id="van" /></div><div><span className="soon">Coming next</span><h3>Courier partners</h3><p>Cheaper labels inside Kachee, with tracking filled in for you.</p></div></article>
 </div>
 </section>

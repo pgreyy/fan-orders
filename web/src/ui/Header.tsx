@@ -1,8 +1,8 @@
 "use client";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { useSession } from "../client/session";
+import { goBack, useSession } from "../client/session";
 import { Flat } from "./Flat";
 import { Logo } from "./Logo";
 
@@ -37,7 +37,11 @@ const Links = ({ close }: { close?: () => void }) => <>
 
 /** Below 1024px: the three lines and the panel under the header. */
 function Menu({ night, change }: Mode) {
-  const { me, signOut } = useSession(), path = usePathname();
+  const { me, passkeys, signIn, signOut, say } = useSession(), path = usePathname(), router = useRouter();
+  const logIn = async () => {
+    setOpen(false);
+    try { goBack(await signIn(), router.push); } catch (error) { say((error as Error).message); }
+  };
   const [open, setOpen] = useState(false), box = useRef<HTMLDivElement>(null), button = useRef<HTMLButtonElement>(null);
   useEffect(() => setOpen(false), [path]);
   useEffect(() => {
@@ -55,7 +59,8 @@ function Menu({ night, change }: Mode) {
       <nav id="menu" hidden={!open} aria-label="Menu">
         <Links close={() => setOpen(false)} />
         <button type="button" role="switch" aria-checked={night} onClick={change}>Dark mode<i className="switch" /></button>
-        {me && <button type="button" onClick={() => { setOpen(false); void signOut(); }}>Sign out of this device</button>}
+        {me ? <button type="button" onClick={() => { setOpen(false); void signOut(); }}>Sign out of this device</button>
+          : passkeys && <button type="button" onClick={logIn}>Log in</button>}
       </nav>
     </div>
   );

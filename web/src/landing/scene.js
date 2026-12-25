@@ -178,25 +178,25 @@ const burst=(x,y,z)=>{C.uO.value.set(x,y,z);C.uT.value=calm?9:0};
 let w=0,h=0,tall=false,phone=false,keys=[],pr=Math.min(devicePixelRatio||1,1.75),out={x:6.4,z:3.8};
 const cardH=n=>document.querySelector(`[data-s="${n}"],[data-k="${n}"]`).offsetHeight;
 /* phones open on a small group that fits the screen, with two rows further back that run off its edges */
-const FRONT={1:[-3.95,1.2],3:[-2.15,-1.7],8:[2.15,-1.7],2:[-4.7,-3.4],4:[4.7,-3.4]}, YOU={x:3.95,z:1.3};
+const FRONT={1:[-3.6,1.2],3:[-2.15,-1.7],8:[2.15,-1.7],2:[-4.3,-3.4],4:[4.25,-3.4]}, YOU={x:3.8,z:1.3};let youLook='you';
 const rest=[...Array(39).keys()].filter(i=>!FRONT[i]&&!held.some(o=>o.f===i)), GROUP={...FRONT};
 [[9,-14,2.25],[10,-21,2.35]].forEach(([n,z,gap],r)=>{for(let k=0;k<n;k++)GROUP[rest[r*9+k]]=[(k-(n-1)/2)*gap+((k*7)%3-1)*.12,z+((k*5)%3-1)*.35]});
-/** Backs the camera away until the group and the whole box fit between the item cards and the scroll button. */
+/** Backs the camera away until the group and the whole box fit between the Browse orders button and the scroll button. */
 function groupKey(K){
   const pts=[];for(const x of[-2.75,2.75])for(const z of[MZ-1.3,MZ+1.45])pts.push(V(x,0,z),V(x,TOP,z));
   const add=(id,x,y,z,k)=>{for(const[px,py]of ART.s[id].p)pts.push(V(x+(px-160)/100*k,y+(444-py)/100*k,z))};
   add('mina',MX,TOP+.02,MZ,1.18);for(const i in FRONT)add('f'+i,FRONT[i][0],.17,FRONT[i][1],1);
-  for(const x of[-1.6,1.6])pts.push(V(YOU.x+x,0,YOU.z),V(YOU.x+x,4.9,YOU.z));
+  add(youLook,YOU.x,.17,YOU.z,1.06);
   const hint=$('hint'),bottom=document.querySelector('.hero .hold').offsetHeight-(hint.offsetHeight?hint.offsetHeight+24:10);
-  const top=Math.min(document.querySelector('#hits').getBoundingClientRect().bottom+scrollY+10,bottom-120);
+  const top=Math.min($('browse').getBoundingClientRect().bottom+scrollY+10,bottom-120);
   const t=V(0,2.4,.5),u=V(0,.22,1).normalize(),eye=new T.PerspectiveCamera(28,w/h,1,160),q=V(0,0,0);let l,r,a,b,D=12;
   for(;D<120;D*=1.015){
     eye.position.copy(t).addScaledVector(u,D);eye.lookAt(t);eye.updateMatrixWorld();l=a=1e9;r=b=-1e9;
     for(const v of pts){q.copy(v).project(eye);const x=(q.x+1)/2*w,y=(1-q.y)/2*h;l=Math.min(l,x);r=Math.max(r,x);a=Math.min(a,y);b=Math.max(b,y)}
-    if(r-l<=w*.93&&b-a<=bottom-top)break;
+    if(r-l<=w*.955&&b-a<=bottom-top)break;
   }
-  // stand lower when that is what it takes to show the heads of the back row under the item cards
-  const heads=(1-q.set(0,4.9,-21).project(eye).y)/2*h, mid=Math.min(bottom-(b-a)/2,Math.max((top+bottom)/2,top+(a+b)/2-heads));
+  // stand close under the button, with the heads of the back row still showing
+  const heads=(1-q.set(0,4.9,-21).project(eye).y)/2*h, near=top+(a+b)/2-heads, mid=Math.min(bottom-(b-a)/2,near+Math.max(0,(top+bottom)/2-near)*.35);
   return K(eye.position.toArray(),t.toArray(),.5-(l+r)/2/w,((a+b)/2-mid)/h);
 }
 function layout(){
@@ -245,7 +245,7 @@ let joinT=1;stop.push(()=>tags.forEach(g=>g.e.remove()));
 
 
 /* ---------- your stand, and the colours of day and night ---------- */
-const setLook=id=>{const g=geo(id);for(const o of[me,you]){o.pr.geometry=o.sh.geometry=g.pl;o.bo.geometry=g.body}me.wob=.7};
+const setLook=id=>{youLook=id;const g=geo(id);for(const o of[me,you]){o.pr.geometry=o.sh.geometry=g.pl;o.bo.geometry=g.body}me.wob=.7};
 const goal={};
 const dress=()=>{const c=getComputedStyle(document.documentElement);for(const k of['sky','lit','shade','accent'])goal[k]=new T.Color(c.getPropertyValue('--'+k).trim());plateInk=c.getPropertyValue('--onaccent').trim();plate(name||'Your name')};
 const dressGoods=()=>goods.forEach((o,i)=>{const it=LIST[tab][i];if(!it)return;const g=geo(it.art);o.pr.geometry=o.sh.geometry=g.pl;o.bo.geometry=g.body;o.pr.visible=o.sh.visible=tab!=='want'});
@@ -375,19 +375,11 @@ on(document.querySelector('.olist'),'click',e=>{const b=e.target.closest('[data-
   else if(!e.metaKey&&!e.ctrlKey){e.preventDefault();data.open(b.getAttribute('href'))}});
 
 /* the search on the first screen */
-const found=()=>search(data.all,$('q').value).slice(0,5); // wide screens show the first three
+const found=()=>search(data.all,$('q').value).slice(0,3);
 const hits=()=>{$('hits').innerHTML=hitsHtml(found(),currency)};
 const find=(t,i)=>{setTab(t);go('orders');const c=document.querySelector(`.o[data-i="${i}"]`);c.classList.add('found');setTimeout(()=>c.classList.remove('found'),3500)};
 const ask=()=>{const n=$('q').value.trim().slice(0,60);if(n)needStand(()=>data.ask(n[0].toUpperCase()+n.slice(1)))};
-on($('q'),'input',()=>{hits();$('hits').scrollLeft=0});
-// phones: the row moves on by itself until someone touches it
-if(!calm){
-  const row=$('hits');let next=0;
-  const timer=setInterval(()=>{const c=row.children;if(document.hidden||innerWidth>767||scrollY>innerHeight*.6||c.length<2||$('q')===document.activeElement)return;
-    next=(next+1)%c.length;row.scrollTo({left:c[next].offsetLeft-c[0].offsetLeft,behavior:'smooth'})},4000);
-  const rest=()=>clearInterval(timer);stop.push(rest);
-  for(const e of['pointerdown','touchstart','wheel','focusin'])on(row,e,rest,{passive:true});
-}
+on($('q'),'input',hits);
 on($('hits'),'click',e=>{const b=e.target.closest('.hit');if(!b)return;const {t,id}=b.dataset;if(!t)return ask();if(t==='open')return data.open('/orders/'+id);
   const i=LIST[t].findIndex(o=>o.id===id);if(i<0)data.open(`/orders?tab=${t}&q=${encodeURIComponent($('q').value)}`);else find(t,i)});
 on($('find'),'submit',e=>{e.preventDefault();$('q').blur();$('hits').firstElementChild.click()});
@@ -398,7 +390,7 @@ const setLook=i=>{const L=LOOKS[group];look=(i+L.length)%L.length;view.setLook(L
 const setName=n=>{name=n.trim();view.setName()};
 const made=yes=>{$('make').hidden=yes;$('made').hidden=!yes;$('hi').textContent=name?`You're in, ${name}`:"You're in"};
 const wear=p=>{group='all';look=Math.max(0,LOOKS.all.indexOf(p.look));document.querySelector('[name=group][value=all]').checked=true;$('name').value=p.name;setLook(look);setName(p.name)};
-const label=()=>{const b=$('sign');b.disabled=!data.passkeys&&!person;b.textContent=person?'Save my stand':data.passkeys?'Sign up with your fingerprint':"This browser can't use fingerprints. Open Kachee on your phone.";$('already').hidden=!!person||!data.passkeys};
+const label=()=>{const b=$('sign');b.disabled=!data.passkeys&&!person;b.textContent=person?'Save my stand':data.passkeys?'Sign up':"This browser can't sign you up. Open Kachee in Chrome or Safari on your phone.";$('how').hidden=!!person||!data.passkeys;$('already').hidden=!!person||!data.passkeys};
 const done=()=>{hop=0;made(true);label();$('toOrders').focus({preventScroll:true});view.cheer();refit();const f=after;after=null;f?.()};
 const busy=async(b,f)=>{b.disabled=true;b.innerHTML=WORK;let p=null;try{p=await f()}catch(e){say(e.message)}if(dead)return;label();if(p){person=p;wear(p);done()}};
 document.querySelectorAll('[name=group]').forEach(b=>on(b,'change',()=>{group=b.value;setLook(0)}));
