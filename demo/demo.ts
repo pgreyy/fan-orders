@@ -22,12 +22,16 @@ const APP_FEE = (PURCHASE * 2n) / 100n;
 const PAID = PURCHASE + FEE + APP_FEE;
 const POSTAGE = 3n * USDC;
 
+interface DemoItem { name: string; price: bigint; shipping: bigint }
+const ALBUM: DemoItem = { name: "K-pop album", price: PRICE, shipping: SHIPPING };
+const CARD_BOX: DemoItem = { name: "sealed Japanese card box", price: 17n * USDC, shipping: 3n * USDC };
+
 const WINDOWS = {
   lock_deposit: 120n,
   pay_postage: 300n,
   delivered_complete: 120n,
   dispute_from: 120n,
-  tracking_complete: 600n,
+  undelivered_refund: 600n,
   resolve: 120n,
   default_grace: 20n,
   max_extension: 300n,
@@ -130,13 +134,13 @@ for (const organiser of [organiserA, organiserB, organiserC]) {
 
 // ---- Shared steps ----
 
-async function open(s: ReturnType<typeof section>, organiser: Keypair, minUnits: number, joinSeconds: number, postSeconds: number) {
+async function open(s: ReturnType<typeof section>, organiser: Keypair, minUnits: number, joinSeconds: number, postSeconds: number, items: DemoItem[] = [ALBUM]) {
   const deadline = (await net.now()) + joinSeconds;
   const { hash, value } = await orders.send(organiser, "open_order", {
     organiser: organiser.publicKey(),
     terms: {
       token: mock.id,
-      items: [{ price: PRICE, group_shipping: SHIPPING, max_quantity: 100 }],
+      items: items.map((item) => ({ price: item.price, group_shipping: item.shipping, max_quantity: 100 })),
       min_units: minUnits,
       join_deadline: BigInt(deadline),
       ship_by: BigInt(deadline) + WINDOWS.lock_deposit + BigInt(postSeconds),
@@ -145,19 +149,29 @@ async function open(s: ReturnType<typeof section>, organiser: Keypair, minUnits:
     },
   });
   s.order = value;
-  s.add(`Organiser opens the order (minimum ${minUnits} fans)`, hash);
+  const names = items.map((item) => `${item.name} ${usd(item.price)} + ${usd(item.shipping)} group shipping`).join(", ");
+  s.add(`Organiser opens the order (minimum ${minUnits} fans): ${names}`, hash);
   return { id: value, deadline };
 }
 
-async function joinAll(s: ReturnType<typeof section>, id: bigint, fans: Keypair[]) {
-  const sent = await Promise.all(fans.map((fan) =>
-    orders.send(fan, "join", { order_id: id, fan: fan.publicKey(), quantities: [1] })));
+async function joinAll(s: ReturnType<typeof section>, id: bigint, fans: Keypair[], itemCount = 1) {
+  // Fans take turns between the items, one unit each.
+  const sent = await Promise.all(fans.map((fan, i) => orders.send(fan, "join", {
+    order_id: id, fan: fan.publicKey(),
+    quantities: Array.from({ length: itemCount }, (_, item) => (i % itemCount === item ? 1 : 0)),
+  })));
   s.add(`${fans.length} fans join, ${usd(PAID)} each (first of ${fans.length} transactions)`, sent[0].hash);
 }
 
 async function fund(s: ReturnType<typeof section>, id: bigint, from: Keypair, amount: bigint, who: string) {
   const { hash, value } = await orders.send(from, "fund_deposit", { order_id: id, from: from.publicKey(), amount });
   s.add(`${who} puts ${usd(amount)} into the deposit${value === Status.Active ? ", which releases the purchase money" : ""}`, hash);
+}
+
+async function confirmBox(s: ReturnType<typeof section>, id: bigint, organiser: Keypair) {
+  s.add("Box photo hash recorded",
+    (await orders.send(organiser, "record_box_photo", { order_id: id, hash: sha256(`demo box photo ${id}`) })).hash);
+  s.add("Attestor confirms the box", (await orders.send(attestor, "confirm_box", { order_id: id })).hash);
 }
 
 async function askPostage(s: ReturnType<typeof section>, id: bigint, organiser: Keypair, fans: Keypair[]) {
@@ -232,7 +246,7 @@ async function runB() {
   await fund(b, id, backer, deposit / 2n, "Backer");
   await fund(b, id, organiserB, deposit / 2n, "Organiser");
   b.add("Receipt hash recorded", (await orders.send(organiserB, "record_receipt", { order_id: id, hash: sha256("demo receipt") })).hash);
-  b.add("Box photo hash recorded", (await orders.send(organiserB, "record_box_photo", { order_id: id, hash: sha256("demo box photo") })).hash);
+  await confirmBox(b, id, organiserB);
   await askPostage(b, id, organiserB, fansB);
   await post(b, id, organiserB, fansB.slice(0, 10), true);
   await post(b, id, organiserB, fansB.slice(10), true);
@@ -268,15 +282,19 @@ async function runC() {
 
 async function runD() {
   const d = section("Order D: organiser from order B vanishes after 8 of 40 parcels");
-  const { id, deadline } = await open(d, organiserB, 40, 100, 10);
-  await joinAll(d, id, fansD);
+  const { id, deadline } = await open(d, organiserB, 40, 100, 10, [ALBUM, CARD_BOX]);
+  await joinAll(d, id, fansD, 2);
   const order = await orders.read("get_order", { order_id: id });
-  check(order.purchase === 800n * USDC && order.cap === order.purchase, "order D is exactly at the cap");
+  const cap = await orders.read("organiser_cap", { organiser: organiserB.publicKey() });
+  const running = await orders.read("organiser_open_purchase", { organiser: organiserB.publicKey() });
+  check(order.purchase === 800n * USDC && cap === order.purchase && running === cap, "order D is exactly at the cap");
+  check(order.sold[0] === 20 && order.sold[1] === 20, "20 albums and 20 card boxes");
   await net.waitUntil(deadline);
   const deposit = await orders.read("deposit_needed_now", { order_id: id });
   check(deposit === 640n * USDC, "order D deposit is 640");
   await fund(d, id, organiserB, deposit, "Organiser");
   const atStart = await orders.read("guaranteed_refund_bps", { order_id: id });
+  await confirmBox(d, id, organiserB);
   await askPostage(d, id, organiserB, fansD);
   await post(d, id, organiserB, fansD.slice(0, 8), true);
   await confirmAll(d, id, fansD.slice(0, 8));
@@ -298,7 +316,7 @@ async function runD() {
   await close(d, id, left[0]);
   const record = await orders.read("organiser_record", { organiser: organiserB.publicKey() });
   check(record.defaulted, "organiser is barred from new orders");
-  d.result = `Guaranteed refund was 80% at the start and 100% after 8 parcels. Each of the other 32 fans got the full ` +
+  d.result = `20 fans bought the ${ALBUM.name} and 20 the ${CARD_BOX.name}, 20 per fan either way. Guaranteed refund was 80% at the start and 100% after 8 parcels. Each of the other 32 fans got the full ` +
     `${usd(PURCHASE)} back, plus ${usd(FEE + APP_FEE)} locked fees and ${usd(POSTAGE)} unreleased postage. ` +
     `The organiser can never open another order. ${await settled(id)}`;
 }
