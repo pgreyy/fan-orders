@@ -61,6 +61,21 @@ async function simulate(func: xdr.HostFunction, auth: xdr.SorobanAuthorizationEn
   if (BigInt(result.minResourceFee) > MAX_FEE) throw no();
 }
 
+/** A signature works once, so the same call can be sent again when the relay itself has a hiccup. */
+async function send(body: string) {
+  const until = Date.now() + 50_000;
+  for (let attempt = 1; ; attempt++) {
+    const response = await fetch(`${CHANNELS}/`, {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: `Bearer ${process.env.CHANNELS_API_KEY}` },
+      body, signal: AbortSignal.timeout(until - Date.now()),
+    });
+    const answer = await response.json().catch(() => null);
+    if (answer || response.status < 500 || attempt === 3 || Date.now() > until - 25_000) return { response, answer };
+    await new Promise((resolve) => setTimeout(resolve, 1_000 * attempt));
+  }
+}
+
 export async function relay(body: unknown): Promise<{ data: { transactionId: string; hash: string; status: string }; deployed?: string }> {
   const { func: rawFunc, auth: rawAuth, ...rest } = (body ?? {}) as Record<string, unknown>;
   if (Object.keys(rest).length || typeof rawFunc !== "string" || !Array.isArray(rawAuth) || rawAuth.length > 8
@@ -75,13 +90,7 @@ export async function relay(body: unknown): Promise<{ data: { transactionId: str
   const deployed = func.type === "hostFunctionTypeCreateContractV2" ? checkDeploy(func, auth) : (checkCall(func, auth), undefined);
   await simulate(func, auth);
 
-  const response = await fetch(`${CHANNELS}/`, {
-    method: "POST",
-    headers: { "content-type": "application/json", authorization: `Bearer ${process.env.CHANNELS_API_KEY}` },
-    body: JSON.stringify({ params: { func: rawFunc, auth: rawAuth } }),
-    signal: AbortSignal.timeout(50_000),
-  });
-  const answer = await response.json().catch(() => null);
+  const { response, answer } = await send(JSON.stringify({ params: { func: rawFunc, auth: rawAuth } }));
   if (!answer?.success || !answer.data?.hash) {
     console.error("Relay refused", response.status, String(answer?.error ?? "").slice(0, 300));
     // A hash means it was sent, so the browser has to look it up instead of trying again.

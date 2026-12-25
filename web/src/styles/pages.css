@@ -106,3 +106,5 @@ table{width:100%;border-collapse:collapse}th{text-align:left;font-weight:600;col
 /* manage: neighbours share one height, so no gap opens beside the box */
 .manage>section{align-self:stretch}#questions~.panel{grid-column:1/-1}.qa>p{margin:10px 0 18px}
 @media(min-width:1001px){#questions~.panel .field{max-width:none}}
+@media(max-width:1499px){.manage>.next-action,.manage>.col{grid-column:1/-1}}
+@media(min-width:1001px) and (max-width:1499px){.manage>.col{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:inherit}}

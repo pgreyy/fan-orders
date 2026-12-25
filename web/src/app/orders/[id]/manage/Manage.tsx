@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { act } from "@/client/account";
 import { api } from "@/client/api";
 import { pay } from "@/client/money";
@@ -14,6 +14,7 @@ import { RATES, price, round } from "@/ui/money";
 import { PhotoField, type Photo } from "@/ui/PhotoField";
 import { Share } from "@/ui/Share";
 import { When } from "@/ui/When";
+import { useNow } from "@/ui/useNow";
 
 export interface Row {
   fan: FanFacts; name: string; look: string; items: string; address: string | null;
@@ -27,8 +28,7 @@ export function Manage({ id, title, facts: o, rows, questions, joined, serverNow
   id: string; title: string; facts: OrderFacts; rows: Row[]; questions: Post[]; joined: string; serverNow: number; children: ReactNode;
 }) {
   const { me, currency } = useSession(), on = useDoing(), w = config.windows, order_id = BigInt(id);
-  const [now, setNow] = useState(serverNow);
-  useEffect(() => { const t = setInterval(() => setNow(Math.floor(Date.now() / 1000)), 5_000); return () => clearInterval(t); }, []);
+  const now = useNow(serverNow);
   const [photos, setPhotos] = useState<Photo[]>([]);
   const max = usd(o.maxPostage) * RATES[currency];
   const [amount, setAmount] = useState(""), [each, setEach] = useState<Record<string, string>>({}), [perFan, setPerFan] = useState(false);

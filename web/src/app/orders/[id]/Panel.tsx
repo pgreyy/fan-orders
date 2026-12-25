@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { upload } from "@vercel/blob/client";
 import { Say, api, proveItsMe, uploadPhoto } from "@/client/api";
 import { act } from "@/client/account";
@@ -15,6 +15,7 @@ import { Parcel, Status, lapsed, least, places, placesLeft, quote, usd, type Fan
 import { price } from "@/ui/money";
 import { Share } from "@/ui/Share";
 import { When } from "@/ui/When";
+import { useNow } from "@/ui/useNow";
 import { moment } from "@/ui/when";
 
 interface Props {
@@ -24,13 +25,12 @@ interface Props {
 
 export function Panel({ id, title, items, facts: o, organiser, voice, part, parcel, waiting, serverNow }: Props) {
   const { me, currency } = useSession(), on = useDoing();
-  const [now, setNow] = useState(serverNow);
+  const now = useNow(serverNow);
   const free = o.items.map((item, i) => item.max - o.sold[i]);
   const [counts, setCounts] = useState<number[]>(() => part?.quantities ?? o.items.map((_, i) => (i === Math.max(0, free.findIndex((n) => n > 0)) ? 1 : 0)));
   const form = useRef<HTMLDialogElement>(null), report = useRef<HTMLDialogElement>(null);
   const [name, setName] = useState(""), [address, setAddress] = useState("");
   const [reason, setReason] = useState(""), [file, setFile] = useState<File | null>(null);
-  useEffect(() => { const t = setInterval(() => setNow(Math.floor(Date.now() / 1000)), 5_000); return () => clearInterval(t); }, []);
 
   const w = config.windows, order_id = BigInt(id);
   const q = quote(o, counts), show = (units: number) => price(usd(units), currency);
