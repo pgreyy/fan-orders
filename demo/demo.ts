@@ -1,6 +1,7 @@
 /**
- * Testnet demo. Deploys a mock USDC and the fan-orders contract with SHORT DEMO
- * TIME WINDOWS, runs four orders and writes DEPLOYMENTS.md.
+ * Testnet demo. Deploys a mock USDC, two control-accounts and the fan-orders
+ * contract with SHORT DEMO TIME WINDOWS. Runs four orders, replaces the
+ * attestor's active key and writes DEPLOYMENTS.md.
  *
  * All accounts are created for this run. Their keys stay in memory and are
  * never written anywhere.
@@ -8,9 +9,11 @@
 import { createHash, randomBytes } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import {
-  Address, Contract, Keypair, Networks, Operation, nativeToScVal, scValToNative, xdr,
+  Address, Contract, Keypair, Networks, Operation, TransactionBuilder, nativeToScVal, rpc, scValToNative, xdr,
 } from "@stellar/stellar-sdk";
-import { FanOrdersClient, Network, Status, constructorArgs, uploadWasm } from "../client/src/index.js";
+import {
+  ControlAccountClient, ControlKey, FanOrdersClient, Network, Status, constructorArgs, controlConstructorArgs, uploadWasm,
+} from "../client/src/index.js";
 
 const USDC = 10_000_000n;
 const usd = (amount: bigint) => (Number(amount) / 1e7).toString();
@@ -51,12 +54,12 @@ function check(condition: boolean, message: string) {
 
 // ---- Report ----
 
-interface Section { title: string; order: bigint; result: string; rows: [string, string][] }
+interface Section { title: string; order?: bigint; result: string; rows: [string, string][] }
 const sections: Section[] = [];
 
 function section(title: string): Section & { add(step: string, hash: string): void } {
   const s = {
-    title, order: 0n, result: "", rows: [] as [string, string][],
+    title, result: "", rows: [] as [string, string][],
     add(step: string, hash: string) {
       s.rows.push([step, hash]);
       log(`${title.split(":")[0]}: ${step}`);
@@ -69,12 +72,16 @@ function section(title: string): Section & { add(step: string, hash: string): vo
 // ---- Setup ----
 
 const deployer = Keypair.random();
-const [attestor, resolver, appWallet, backer, organiserA, organiserB, organiserC] = keys(7);
+// Pays network fees for the attestor and the resolver. It has no power over them.
+const [operator, appWallet, backer, organiserA, organiserB, organiserC] = keys(6);
+const attestorRecovery = new ControlKey();
+const resolverKey = new ControlKey();
+let attestorKey = new ControlKey();
 const fansA = keys(3);
 const fansC = keys(5);
 const fansD = keys(40);
 const fansB = fansD.slice(0, 20);
-const everyone = [attestor, resolver, appWallet, backer, organiserA, organiserB, organiserC, ...fansA, ...fansC, ...fansD];
+const everyone = [operator, appWallet, backer, organiserA, organiserB, organiserC, ...fansA, ...fansC, ...fansD];
 
 async function deploy(wasmHash: Buffer, args: xdr.ScVal[], label: string) {
   const { hash, value } = await net.submit(deployer, [
@@ -105,10 +112,18 @@ const mockWasm = readFileSync("contracts/mock-usdc/target/wasm32v1-none/release/
 const mockUpload = await uploadWasm(net, deployer, mockWasm);
 const mock = await deploy(mockUpload.value, [new Address(deployer.publicKey()).toScVal()], "deploy mock USDC");
 log(`Mock USDC: ${mock.id}`);
+const controlUpload = await uploadWasm(net, deployer, readFileSync("target/wasm32v1-none/release/control_account.wasm"));
+const attestor = await deploy(controlUpload.value, controlConstructorArgs(attestorKey, attestorRecovery,
+  ["set_id_flag", "confirm_box", "mark_delivered", "reject_tracking"]), "deploy attestor control-account");
+const resolver = await deploy(controlUpload.value,
+  controlConstructorArgs(resolverKey, new ControlKey(), ["resolve_dispute"]), "deploy resolver control-account");
+log(`Attestor control-account: ${attestor.id}`);
+log(`Resolver control-account: ${resolver.id}`);
+const byAttestor = () => attestorKey.for(attestor.id);
 const upload = await uploadWasm(net, deployer, wasm);
 const main = await deploy(upload.value, constructorArgs({
-  attestor: attestor.publicKey(),
-  resolver: resolver.publicKey(),
+  attestor: attestor.id,
+  resolver: resolver.id,
   app_wallet: appWallet.publicKey(),
   tokens: [mock.id],
   windows: WINDOWS,
@@ -127,9 +142,9 @@ const balances = (list: Keypair[]) => Promise.all(list.map((k) => balance(k.publ
 await mint([backer, organiserA, organiserB, organiserC], 2_000n * USDC);
 for (const group of [[...fansA, ...fansC], fansD.slice(0, 20), fansD.slice(20)]) await mint(group, 200n * USDC);
 for (const organiser of [organiserA, organiserB, organiserC]) {
-  await orders.send(attestor, "set_id_flag", {
+  await orders.send(operator, "set_id_flag", {
     organiser: organiser.publicKey(), valid_until: BigInt(await net.now()) + 86_400n,
-  });
+  }, byAttestor());
 }
 
 // ---- Shared steps ----
@@ -171,7 +186,7 @@ async function fund(s: ReturnType<typeof section>, id: bigint, from: Keypair, am
 async function confirmBox(s: ReturnType<typeof section>, id: bigint, organiser: Keypair) {
   s.add("Box photo hash recorded",
     (await orders.send(organiser, "record_box_photo", { order_id: id, hash: sha256(`demo box photo ${id}`) })).hash);
-  s.add("Attestor confirms the box", (await orders.send(attestor, "confirm_box", { order_id: id })).hash);
+  s.add("Attestor confirms the box", (await orders.send(operator, "confirm_box", { order_id: id }, byAttestor())).hash);
 }
 
 async function askPostage(s: ReturnType<typeof section>, id: bigint, organiser: Keypair, fans: Keypair[]) {
@@ -270,11 +285,12 @@ async function runC() {
   await post(c, id, organiserC, fansC, false);
   await confirmAll(c, id, happy);
   c.add("Attestor marks the last parcel delivered",
-    (await orders.send(attestor, "mark_delivered", { order_id: id, fans: [disputed.publicKey()] })).hash);
+    (await orders.send(operator, "mark_delivered", { order_id: id, fans: [disputed.publicKey()] }, byAttestor())).hash);
   c.add("Fan disputes the parcel",
     (await orders.send(disputed, "open_dispute", { order_id: id, fan: disputed.publicKey() })).hash);
   c.add("Resolver decides for the fan, refund paid from the deposit",
-    (await orders.send(resolver, "resolve_dispute", { order_id: id, fan: disputed.publicKey(), refund: true })).hash);
+    (await orders.send(operator, "resolve_dispute", { order_id: id, fan: disputed.publicKey(), refund: true },
+      resolverKey.for(resolver.id))).hash);
   check((await balance(disputed.publicKey())) === before, "disputed fan has all their money back");
   await close(c, id, organiserC);
   c.result = `4 parcels completed. The disputing fan got ${usd(PURCHASE)} plus ${usd(FEE + APP_FEE)} locked fees back. ${await settled(id)}`;
@@ -321,7 +337,47 @@ async function runD() {
     `The organiser can never open another order. ${await settled(id)}`;
 }
 
-await Promise.all([runA(), runC(), runB().then(runD)]);
+// ---- Replacing the attestor's active key ----
+
+async function replaceAttestorKey() {
+  const k = section("Key replacement: attestor's active key");
+  const [oldKey, newKey] = [attestorKey, new ControlKey()];
+  const account = new ControlAccountClient(net, attestor.id);
+  k.add("Recovery key replaces the active key",
+    (await account.replaceActiveKey(operator, attestorRecovery, newKey.publicKey)).hash);
+  check((await account.activeKey()).equals(Buffer.from(newKey.publicKey)), "the new key is stored");
+
+  // The same call signed by both keys. The new key's simulation supplies the
+  // resources for both, so the signature is the only difference.
+  const organiser = organiserB.publicKey();
+  const validUntil = BigInt(await net.now()) + 172_800n;
+  const call = orders.operation("set_id_flag", { organiser, valid_until: validUntil });
+  const [byOld, byNew] = await net.authoriseEach(call, [oldKey.for(attestor.id), newKey.for(attestor.id)], "set_id_flag");
+  const build = async (operation: xdr.Operation) => new TransactionBuilder(
+    await net.server.getAccount(operator.publicKey()), { fee: "10000", networkPassphrase: net.passphrase },
+  ).addOperation(operation).setTimeout(60).build();
+  const refused = await net.server.simulateTransaction(await build(byOld), undefined, "enforce");
+  check(rpc.Api.isSimulationError(refused) && refused.error.includes("Error(Auth, InvalidAction)"), "old key fails simulation");
+  const accepted = await net.server.simulateTransaction(await build(byNew), undefined, "enforce");
+  check(!rpc.Api.isSimulationError(accepted), "new key passes simulation");
+  const tx = rpc.assembleTransaction(await build(byOld), accepted).build();
+  tx.sign(operator);
+  const hash = Buffer.from(tx.hash()).toString("hex");
+  check((await net.sendAndWait(tx, hash)).status === "FAILED", "old key is refused on chain");
+  check((await orders.read("id_flag", { organiser })) !== validUntil, "the refused call changed nothing");
+  k.add("Old key signs an ID flag: refused, the transaction failed", hash);
+
+  attestorKey = newKey;
+  k.add("New key signs the same ID flag: accepted",
+    (await orders.send(operator, "set_id_flag", { organiser, valid_until: validUntil }, byAttestor())).hash);
+  check((await orders.read("id_flag", { organiser })) === validUntil, "the new key works");
+  k.result = "The recovery key replaced the active key. The old key was refused and the new key was accepted. " +
+    "The new key also confirmed the box in order D.";
+}
+
+await Promise.all([runA(), runB(), runC()]);
+await replaceAttestorKey();
+await runD();
 check((await balance(main.id)) === 0n, "the contract holds nothing at the end");
 log("All checks passed. The contract holds 0.");
 
@@ -337,12 +393,17 @@ Written by \`npm run demo\` on ${new Date().toISOString().slice(0, 10)}. Stellar
 | Contract | ID |
 |---|---|
 | fan-orders | ${contractLink(main.id)} |
+| control-account for the attestor | ${contractLink(attestor.id)} |
+| control-account for the resolver | ${contractLink(resolver.id)} |
 | MOCK USDC, a test token with no value | ${contractLink(mock.id)} |
 
 | Deployment step | Transaction |
 |---|---|
 | Upload fan-orders Wasm (\`${upload.value.toString("hex")}\`) | [${upload.hash}](${txLink(upload.hash)}) |
 | Deploy fan-orders | [${main.hash}](${txLink(main.hash)}) |
+| Upload control-account Wasm (\`${controlUpload.value.toString("hex")}\`) | [${controlUpload.hash}](${txLink(controlUpload.hash)}) |
+| Deploy attestor control-account | [${attestor.hash}](${txLink(attestor.hash)}) |
+| Deploy resolver control-account | [${resolver.hash}](${txLink(resolver.hash)}) |
 | Deploy mock USDC | [${mock.hash}](${txLink(mock.hash)}) |
 
 | Demo window | Seconds |
@@ -353,7 +414,7 @@ Amounts are in mock USDC. Every fan pays ${usd(PURCHASE)} purchase money, ${usd(
 ${sections.map((s) => `
 ## ${s.title}
 
-Order number ${s.order}. ${s.result}
+${s.order ? `Order number ${s.order}. ` : ""}${s.result}
 
 | Step | Transaction |
 |---|---|
