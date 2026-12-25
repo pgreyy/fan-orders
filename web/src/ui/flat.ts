@@ -3,6 +3,9 @@ import art from "./art.json";
 export type ArtKey = keyof typeof art.s;
 export const isArt = (key: unknown): key is ArtKey => typeof key === "string" && key in art.s;
 
+/** The two picture sheets. Raise the number when they change, because browsers keep them for a week. */
+export const SHEETS = { art: "art.webp?v=2", shadow: "shadow.webp?v=2" };
+
 const WOMEN = ["you", ...[1, 3, 5, 7, 8, 9, 11, 12, 13, 14, 16, 17, 19, 20, 22, 23, 37, 38].map((i) => `f${i}`)];
 const MEN = [24, 0, 2, 4, 6, 10, 15, 18, 21, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36].map((i) => `f${i}`);
 export const LOOKS: Record<"all" | "women" | "men", string[]> = {
@@ -24,7 +27,7 @@ export function flat(id: string, label = "", key = Math.random().toString(36).sl
   const image = (file: string) =>
     `<image href="/${file}" x="${-c[0] * 320}" y="${-c[1] * 480}" width="${art.cols * 320}" height="${art.rows * 480}"/>`;
   const print = (file: string) => (empty ? "" : `<g clip-path="url(#${key})">${image(file)}</g>`);
-  return frame(label, `<clipPath id="${key}"><rect width="320" height="480"/></clipPath><g ${cast}>${print("shadow.webp")}</g>${base}<path class="pl" d="M${p.map((q) => q.join(" ")).join("L")}z"/>${print("art.webp")}`);
+  return frame(label, `<clipPath id="${key}"><rect width="320" height="480"/></clipPath><g ${cast}>${print(SHEETS.shadow)}</g>${base}<path class="pl" d="M${p.map((q) => q.join(" ")).join("L")}z"/>${print(SHEETS.art)}`);
 }
 
 /** The same rounded plate, border, base and shadow, with an uploaded photo inside. */

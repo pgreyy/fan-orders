@@ -19,4 +19,4 @@ if [ $missing = 1 ]; then
   (cd contracts/mock-token && stellar contract build)
 fi
 export NODE_OPTIONS="${NODE_OPTIONS:-} --network-family-autoselection-attempt-timeout=5000"
-exec npx tsx "scripts/$1.ts"
+exec npx tsx "scripts/$1.ts" "${@:2}"

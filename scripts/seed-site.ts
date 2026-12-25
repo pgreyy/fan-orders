@@ -5,10 +5,13 @@
  * what a new organiser may hold. Safe to run again: it adds fresh open orders
  * and hides the ones an earlier run made.
  *
+ * `npm run seed:site -- cards-and-figure` only adds the Ember Beasts and Moon Blade
+ * orders to a site that already has the rest.
+ *
  * Keys of the test accounts are saved in _private/, which git ignores.
  */
 import { createHash } from "node:crypto";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { neon } from "@neondatabase/serverless";
 import { Keypair, Operation } from "@stellar/stellar-sdk";
 import { ControlKey, FanOrdersClient, Network, Status } from "../client/src/index.js";
@@ -43,7 +46,9 @@ const mina = person("Mina", "mina");
 const haru = person("Haru", "org2");
 const sora = person("Sora", "org3");
 const dan = person("Dan", "f15");
-const everyone = [mina, haru, sora, dan, ...fans];
+const yuna = person("Yuna", "f22");
+const riku = person("Riku", "f33");
+const everyone = [mina, haru, sora, dan, yuna, riku, ...fans];
 
 interface Plan {
   title: string; short: string; city: string; art: string; item: number; shipping: number; fee: number; places: number; minimum: number;
@@ -103,8 +108,8 @@ async function finish(organiser: Person, plan: Plan, count: number) {
   log(`Order ${id}: finished`);
 }
 
-async function openForReal(organiser: Person, plan: Plan, joined: number) {
-  const { id } = await open(organiser, plan, 45 * DAY, 40 * DAY);
+async function openForReal(organiser: Person, plan: Plan, joined: number, days = 45) {
+  const { id } = await open(organiser, plan, days * DAY, 40 * DAY);
   await join(id, fans.slice(0, joined));
 }
 
@@ -155,35 +160,61 @@ async function listThings() {
   log("Coming up and wanted are listed");
 }
 
+const small = { places: 0, minimum: 0 };
+const beasts = { short: "Ember Beasts card box", city: "Tokyo", art: "ember", item: 36, shipping: 5, fee: 4 };
+const figure = { short: "Moon Blade figure", city: "Tokyo", art: "moon", item: 55, shipping: 7, fee: 6 };
+/** These close first, so they lead the list on the first screen. */
+const cardsAndFigure = [
+  async () => {
+    await finish(yuna, { ...beasts, ...small, title: "Ember Beasts card box, first batch" }, 12);
+    await openForReal(yuna, { ...beasts, title: "Ember Beasts card box", places: 24, minimum: 12 }, 17, 40);
+  },
+  async () => {
+    await finish(riku, { ...figure, ...small, title: "Moon Blade figure, first batch" }, 8);
+    await openForReal(riku, { ...figure, title: "Moon Blade figure", places: 16, minimum: 8 }, 9, 41);
+  },
+];
+
 await migrate(sql);
 mkdirSync("_private", { recursive: true, mode: 0o700 });
+const saved = readdirSync("_private").filter((file) => file.startsWith("seed-keys-")).sort().at(-1);
+const adding = process.argv[2] === "cards-and-figure";
+if (adding) {
+  // The fans of the last full run join these too.
+  const keys = JSON.parse(readFileSync(`_private/${saved}`, "utf8")) as { name: string; secret: string }[];
+  for (const known of everyone) {
+    const found = keys.find((entry) => entry.name === known.name);
+    if (found) Object.assign(known, { key: Keypair.fromSecret(found.secret), id: Keypair.fromSecret(found.secret).publicKey() });
+  }
+}
+const fresh = adding ? [yuna, riku] : everyone;
 writeFileSync(`_private/seed-keys-${new Date().toISOString().replace(/[:.]/g, "-")}.json`,
   JSON.stringify(everyone.map(({ name, key }) => ({ name, address: key.publicKey(), secret: key.secret() })), null, 2),
   { mode: 0o600 });
 
-const earlier = (await sql`select id from orders where seeded and not hidden`).map((row) => row.id);
-log("Creating 40 test fans and 4 organisers");
+const earlier = adding ? [] : (await sql`select id from orders where seeded and not hidden`).map((row) => row.id);
+log(`Creating ${fresh.length} test accounts`);
 const payer = Keypair.random();
 await fund(net, payer.publicKey());
-await net.submit(payer, everyone.map((p) =>
+await net.submit(payer, fresh.map((p) =>
   Operation.createAccount({ destination: p.id, startingBalance: "150" })), "create accounts");
-for (let i = 0; i < everyone.length; i += 22) {
-  await mint(net, minter, config.tokens.USD, everyone.slice(i, i + 22).map((p) => p.id), 2_000n * ONE);
+for (let i = 0; i < fresh.length; i += 22) {
+  await mint(net, minter, config.tokens.USD, fresh.slice(i, i + 22).map((p) => p.id), 2_000n * ONE);
 }
 await sql`insert into people (address, name, look, seeded)
-  select a, n, l, true from unnest(${everyone.map((p) => p.id)}::text[], ${everyone.map((p) => p.name)}::text[],
-    ${everyone.map((p) => p.look)}::text[]) as t (a, n, l)`;
+  select a, n, l, true from unnest(${fresh.map((p) => p.id)}::text[], ${fresh.map((p) => p.name)}::text[],
+    ${fresh.map((p) => p.look)}::text[]) as t (a, n, l)`;
 const valid = BigInt((await net.now()) + 365 * DAY);
-for (const organiser of [mina, haru, sora, dan]) {
+for (const organiser of adding ? fresh : [mina, haru, sora, dan, yuna, riku]) {
   await orders.send(operator, "set_id_flag", { organiser: organiser.id, valid_until: valid }, attestor);
 }
-await listThings();
+if (!adding) await listThings();
 
 const album = { short: "LUMI album", city: "Seoul", art: "album", item: 16, shipping: 4, fee: 2 };
-const box = { short: "Star Voyage box", city: "Osaka", art: "cards", item: 44, shipping: 6, fee: 5 };
+const box = { short: "Star Voyage card box", city: "Osaka", art: "cards", item: 44, shipping: 6, fee: 5 };
 const stick = { short: "LUMI light stick", city: "Seoul", art: "light", item: 44, shipping: 6, fee: 4 };
-const small = { places: 0, minimum: 0 };
-await Promise.all([
+await Promise.all(adding ? cardsAndFigure.map((run) => run()) : [
+  ...cardsAndFigure.map((run) => run()),
   (async () => {
     await finish(mina, { ...album, ...small, title: "LUMI, 1st mini album" }, 20);
     await openForReal(mina, { ...album, title: "LUMI, 2nd mini album", places: 40, minimum: 30 }, 39);

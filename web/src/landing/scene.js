@@ -2,7 +2,7 @@
 // mount(root, data) starts it and returns a function that takes it all away again.
 import * as T from 'three';
 import ART from '../ui/art.json';
-import { LOOKS, flat } from '../ui/flat';
+import { LOOKS, SHEETS, flat } from '../ui/flat';
 import { HEAD, cardsHtml, hitsHtml, search, stand as picture } from './cards';
 T.ColorManagement.enabled=false;
 
@@ -59,7 +59,7 @@ table.position.x=40; scene.add(table);
 /* ---------- textures ---------- */
 const load=u=>{const t=new T.TextureLoader().load(u,()=>{dirty=true});t.premultiplyAlpha=true;t.anisotropy=4;return t};
 let dirty=true;
-const art=load('/art.webp'), shTex=load('/shadow.webp');
+const art=load('/'+SHEETS.art), shTex=load('/'+SHEETS.shadow);
 const label=(()=>{const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d'),t=new T.CanvasTexture(c);
   const d=()=>{if(dead)return;x.clearRect(0,0,128,128);x.fillStyle='#6B4300';x.font=`800 56px ${FONT}`;x.textAlign='center';x.fillText('$20',64,84);t.needsUpdate=true;dirty=true};
   d();document.fonts?.load(`800 56px ${FONT}`).then(d,()=>{});return t})();
@@ -177,13 +177,15 @@ const burst=(x,y,z)=>{C.uO.value.set(x,y,z);C.uT.value=calm?9:0};
 /* ---------- layout and camera for the current shape of screen ---------- */
 let w=0,h=0,tall=false,phone=false,keys=[],pr=Math.min(devicePixelRatio||1,1.75),out={x:6.4,z:3.8};
 const cardH=n=>document.querySelector(`[data-s="${n}"],[data-k="${n}"]`).offsetHeight;
-/* phones open on a small group: one fan each side of Mina and four behind, all inside the screen */
-const GROUP={1:[-3.95,1.2],3:[-2.15,-1.7],8:[2.15,-1.7],2:[-4.7,-3.4],4:[4.7,-3.4]}, YOU={x:3.95,z:1.3};
+/* phones open on a small group that fits the screen, with two rows further back that run off its edges */
+const FRONT={1:[-3.95,1.2],3:[-2.15,-1.7],8:[2.15,-1.7],2:[-4.7,-3.4],4:[4.7,-3.4]}, YOU={x:3.95,z:1.3};
+const rest=[...Array(39).keys()].filter(i=>!FRONT[i]&&!held.some(o=>o.f===i)), GROUP={...FRONT};
+[[9,-14,2.25],[10,-21,2.35]].forEach(([n,z,gap],r)=>{for(let k=0;k<n;k++)GROUP[rest[r*9+k]]=[(k-(n-1)/2)*gap+((k*7)%3-1)*.12,z+((k*5)%3-1)*.35]});
 /** Backs the camera away until the group and the whole box fit between the item cards and the scroll button. */
 function groupKey(K){
   const pts=[];for(const x of[-2.75,2.75])for(const z of[MZ-1.3,MZ+1.45])pts.push(V(x,0,z),V(x,TOP,z));
   const add=(id,x,y,z,k)=>{for(const[px,py]of ART.s[id].p)pts.push(V(x+(px-160)/100*k,y+(444-py)/100*k,z))};
-  add('mina',MX,TOP+.02,MZ,1.18);for(const i in GROUP)add('f'+i,GROUP[i][0],.17,GROUP[i][1],1);
+  add('mina',MX,TOP+.02,MZ,1.18);for(const i in FRONT)add('f'+i,FRONT[i][0],.17,FRONT[i][1],1);
   for(const x of[-1.6,1.6])pts.push(V(YOU.x+x,0,YOU.z),V(YOU.x+x,4.9,YOU.z));
   const hint=$('hint'),bottom=document.querySelector('.hero .hold').offsetHeight-(hint.offsetHeight?hint.offsetHeight+24:10);
   const top=Math.min(document.querySelector('#hits').getBoundingClientRect().bottom+scrollY+10,bottom-120);
@@ -193,7 +195,9 @@ function groupKey(K){
     for(const v of pts){q.copy(v).project(eye);const x=(q.x+1)/2*w,y=(1-q.y)/2*h;l=Math.min(l,x);r=Math.max(r,x);a=Math.min(a,y);b=Math.max(b,y)}
     if(r-l<=w*.93&&b-a<=bottom-top)break;
   }
-  return K(eye.position.toArray(),t.toArray(),.5-(l+r)/2/w,((a+b)/2-(top+bottom)/2)/h);
+  // stand lower when that is what it takes to show the heads of the back row under the item cards
+  const heads=(1-q.set(0,4.9,-21).project(eye).y)/2*h, mid=Math.min(bottom-(b-a)/2,Math.max((top+bottom)/2,top+(a+b)/2-heads));
+  return K(eye.position.toArray(),t.toArray(),.5-(l+r)/2/w,((a+b)/2-mid)/h);
 }
 function layout(){
   w=innerWidth;h=canvas.clientHeight||innerHeight;tall=w/h<1.15;phone=tall&&w<768;const a=w/h;U.uFar.value=tall?1.7:1;
@@ -371,11 +375,19 @@ on(document.querySelector('.olist'),'click',e=>{const b=e.target.closest('[data-
   else if(!e.metaKey&&!e.ctrlKey){e.preventDefault();data.open(b.getAttribute('href'))}});
 
 /* the search on the first screen */
-const found=()=>search(data.all,$('q').value).slice(0,3);
+const found=()=>search(data.all,$('q').value).slice(0,5); // wide screens show the first three
 const hits=()=>{$('hits').innerHTML=hitsHtml(found(),currency)};
 const find=(t,i)=>{setTab(t);go('orders');const c=document.querySelector(`.o[data-i="${i}"]`);c.classList.add('found');setTimeout(()=>c.classList.remove('found'),3500)};
 const ask=()=>{const n=$('q').value.trim().slice(0,60);if(n)needStand(()=>data.ask(n[0].toUpperCase()+n.slice(1)))};
-on($('q'),'input',hits);
+on($('q'),'input',()=>{hits();$('hits').scrollLeft=0});
+// phones: the row moves on by itself until someone touches it
+if(!calm){
+  const row=$('hits');let next=0;
+  const timer=setInterval(()=>{const c=row.children;if(document.hidden||innerWidth>767||scrollY>innerHeight*.6||c.length<2||$('q')===document.activeElement)return;
+    next=(next+1)%c.length;row.scrollTo({left:c[next].offsetLeft-c[0].offsetLeft,behavior:'smooth'})},4000);
+  const rest=()=>clearInterval(timer);stop.push(rest);
+  for(const e of['pointerdown','touchstart','wheel','focusin'])on(row,e,rest,{passive:true});
+}
 on($('hits'),'click',e=>{const b=e.target.closest('.hit');if(!b)return;const {t,id}=b.dataset;if(!t)return ask();if(t==='open')return data.open('/orders/'+id);
   const i=LIST[t].findIndex(o=>o.id===id);if(i<0)data.open(`/orders?tab=${t}&q=${encodeURIComponent($('q').value)}`);else find(t,i)});
 on($('find'),'submit',e=>{e.preventDefault();$('q').blur();$('hits').firstElementChild.click()});

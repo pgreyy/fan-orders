@@ -30,7 +30,7 @@ export default async function Home() {
 <h1><span>Order from Korea</span> <span>and Japan, together</span></h1>
 <p>Kachee is where fans join one big order and split the shipping. A fellow fan does the buying, and puts down a deposit that pays you back if they disappear.</p>
 <form id="find" role="search"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.500 4a6.500 6.500 0 1 1 0 13 6.500 6.500 0 0 1 0-13zM15.500 15.500L21 21" fill="none" stroke="currentColor" strokeWidth="2.600" strokeLinecap="round"/></svg><input id="q" type="search" autoComplete="off" placeholder="What are you looking for?" aria-label="What are you looking for?" /></form>
-<div id="hits" aria-live="polite" dangerouslySetInnerHTML={{ __html: hitsHtml(all.slice(0, 3), currency) }} />
+<div id="hits" aria-live="polite" dangerouslySetInnerHTML={{ __html: hitsHtml(all.slice(0, 5), currency) }} />
 </div></div></section>
 
 <section className="step " id="story"><div className="hold"><div className="card" data-s="1">

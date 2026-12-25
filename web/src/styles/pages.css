@@ -109,12 +109,15 @@ table{width:100%;border-collapse:collapse}th{text-align:left;font-weight:600;col
 @media(max-width:1499px){.manage>.next-action,.manage>.col{grid-column:1/-1}}
 @media(min-width:1001px) and (max-width:1499px){.manage>.col{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:inherit}}
 
+/* the first screen shows three items, and phones swipe through five */
+@media(min-width:768px){.hit:nth-child(n+4){display:none}}
+
 /* phones: first screen of the home page and the header. Wider screens keep the design as it is. */
 .menu{display:none}
 @media(max-width:767px){
  .hero .hold>div{width:100%}.hero h1{font-size:min(34px,8.9vw)}.hero h1 span{display:block;white-space:nowrap}.hero p{line-height:1.4}
- #hits{--side:clamp(18px,5vw,96px);justify-content:flex-start;gap:10px;margin-inline:calc(-1*var(--side));padding-inline:var(--side);overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x proximity;scroll-padding-inline:var(--side);scrollbar-width:none;pointer-events:auto}#hits::-webkit-scrollbar{display:none}
- .hit{flex:0 0 70vw;height:74px;gap:12px;padding:6px 14px 6px 10px;font-size:15px;scroll-snap-align:start}.hit .flat{width:42px}.hit b{font-size:18px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.hit i{display:inline}.hit.none{flex:1 0 auto}
+ #hits{position:relative;min-height:56px;--side:clamp(18px,5vw,96px);justify-content:flex-start;gap:10px;margin-inline:calc(-1*var(--side));padding-inline:var(--side);overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x proximity;scroll-padding-inline:var(--side);scrollbar-width:none;pointer-events:auto}#hits::-webkit-scrollbar{display:none}
+ .hit{flex:0 0 70vw;height:56px;gap:10px;padding:4px 12px 4px 10px;font-size:14px;line-height:1.3;scroll-snap-align:start}.hit .flat{width:32px}.hit b{font-size:16px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.hit i{display:inline}.hit.none{flex:1 0 auto}
  header{gap:12px}header>.link,header>#mode{display:none}
  header .mine{position:relative;flex:none;width:44px;height:44px;max-width:none;padding:0;border-radius:50%;background:none;display:block}header .mine>span:last-of-type:not(.stand){display:none}
  header .mine .stand{display:block;width:44px;height:44px;border-radius:50%;overflow:hidden;background:var(--card);border:2px solid var(--edge)}header .mine .flat{width:70px;max-width:none;margin:-5px 0 0 -13px}
