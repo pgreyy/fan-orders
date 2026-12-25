@@ -66,6 +66,22 @@ A fan organiser collects money from fans in many countries, buys K-pop merch or 
 
 Backer earnings come out of the organiser fee. Fans do not pay extra for them.
 
+## The attestor and resolver keys
+
+The attestor and the resolver are each a small contract called control-account. It holds two public keys and checks ML-DSA-65 signatures, a post-quantum signature standard (FIPS 204) that Stellar contracts can verify since Protocol 30.
+
+- **Active key.** It can only authorise the functions named when the account was deployed. For the attestor these are `set_id_flag`, `confirm_box`, `mark_delivered` and `reject_tracking`. For the resolver it is `resolve_dispute`. Everything else is refused, including token transfers and changing keys.
+- **Recovery key.** It can only replace the active key or itself. It cannot do the attestor's or the resolver's work.
+
+Each key change emits an event with the SHA-256 hash of the new key. The control-account has no upgrade function, and its function list cannot change.
+
+What this does and does not protect:
+
+- It protects only the two control keys.
+- Fans, organisers and backers use their own accounts, and those do not use post-quantum signatures. The account that pays the network fee for the attestor and resolver doesn't either.
+- Whoever holds these keys is still trusted. A stolen or dishonest key can do everything its role allows.
+- It is unaudited.
+
 ## Run it
 
 You need Rust, Node.js 22.12 or newer and the [Stellar CLI](https://developers.stellar.org/docs/tools/cli) 30 or newer.
@@ -74,7 +90,7 @@ You need Rust, Node.js 22.12 or newer and the [Stellar CLI](https://developers.s
 npm run demo
 ```
 
-This builds the contracts, deploys them to testnet with a mock USDC and runs four orders. It creates new test accounts each time and keeps their keys in memory only. The contract IDs and transaction links are written to [DEPLOYMENTS.md](DEPLOYMENTS.md).
+This builds the contracts, deploys them to testnet with a mock USDC, runs four orders and replaces the attestor's active key. It creates new test accounts each time and keeps their keys in memory only. The contract IDs and transaction links are written to [DEPLOYMENTS.md](DEPLOYMENTS.md).
 
 The demo contract uses windows of seconds and minutes instead of days. They are set at deployment and cannot be changed later. `get_config` shows them and sets `demo_windows` to true.
 
@@ -85,20 +101,22 @@ The contract tests run with `cargo test`, and `npm run typecheck` checks the cli
 | Path | Contents |
 |---|---|
 | [contracts/fan-orders](contracts/fan-orders) | The order contract |
+| [contracts/control-account](contracts/control-account) | The account contract for the attestor and the resolver |
 | [contracts/mock-usdc](contracts/mock-usdc) | Mock USDC for the demo, built on the OpenZeppelin fungible token |
 | [client/src](client/src) | TypeScript client covering every contract function, using Stellar RPC |
-| [demo](demo) | The four demo orders |
+| [demo](demo) | The four demo orders and the key replacement |
 
 ## Who controls the money
 
-The contract has no upgrade function and no function that lets an admin withdraw funds. The attestor, resolver, app wallet, accepted tokens and time windows are fixed at deployment. Each order keeps its own count of money in and money out, and a payout can never exceed what that order still holds.
+The contract has no upgrade function and no function that lets an admin withdraw funds. The attestor and resolver accounts, app wallet, accepted tokens and time windows are fixed at deployment. Only the keys inside the attestor and resolver accounts can be replaced. Each order keeps its own count of money in and money out, and a payout can never exceed what that order still holds.
 
 If the token refuses a payment to one account, the amount is kept as a credit that `claim_credit` sends later. One broken account cannot block refunds for the others.
 
 ## Limits
 
-- The attestor and the resolver are trusted keys. The attestor sets ID flags, confirms boxes, marks parcels delivered and rejects tracking. A dishonest attestor could approve fake IDs or boxes, mark parcels delivered that are not, or reject real tracking. If the attestor stops working, parcels that fans do not confirm end in a refund. A dishonest resolver could decide disputes wrongly. The keys cannot be replaced after deployment.
-- The contract is unaudited and runs on testnet only.
+- The attestor and the resolver are trusted keys. The attestor sets ID flags, confirms boxes, marks parcels delivered and rejects tracking. A dishonest attestor could approve fake IDs or boxes, mark parcels delivered that are not, or reject real tracking. If the attestor stops working, parcels that fans do not confirm end in a refund. A dishonest resolver could decide disputes wrongly. A lost or stolen active key can be replaced with the recovery key. A lost recovery key cannot be restored, and a stolen one gives full control of that role.
+- The function list of a control-account is a list of names. It does not tie the active key to one fan-orders contract.
+- The contracts are unaudited and run on testnet only.
 - An organiser could build a fake record with their own buyer accounts, which raises their cap and lowers their deposit.
 - The contract cannot check that a tracking hash belongs to a real parcel. A false one delays the refund until the attestor rejects it, the fan can open a dispute, or 90 days pass.
 - The guaranteed refund can be below 100%. If nothing is posted, an 80% deposit returns 80% of purchase money plus the locked fees.
