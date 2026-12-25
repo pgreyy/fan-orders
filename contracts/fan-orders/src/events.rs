@@ -24,6 +24,10 @@ pub struct ReceiptRecorded { #[topic] pub order: u64, pub hash: BytesN<32> }
 #[contractevent]
 pub struct BoxPhotoRecorded { #[topic] pub order: u64, pub hash: BytesN<32> }
 #[contractevent]
+pub struct BoxConfirmed { #[topic] pub order: u64, pub hash: BytesN<32> }
+#[contractevent]
+pub struct TrackingRejected { #[topic] pub order: u64, #[topic] pub fan: Address }
+#[contractevent]
 pub struct ShippingReturned { #[topic] pub order: u64, pub amount: i128 }
 #[contractevent]
 pub struct ShippingPaid { #[topic] pub order: u64, #[topic] pub fan: Address, pub amount: i128 }

@@ -19,7 +19,14 @@ pub use types::*;
 
 const BPS: i128 = 10_000;
 const USDC: i128 = 10_000_000;
-const FIRST_ORDER_CAP: i128 = 500 * USDC;
+const MIN_CAP: i128 = 500 * USDC;
+const MAX_CAP: i128 = 5_000 * USDC;
+/// What an order must have completed to count towards the organiser's record.
+const RECORD_MIN_PARCELS: u32 = 5;
+const RECORD_MIN_PURCHASE: i128 = 50 * USDC;
+const DAY: u64 = 86_400;
+const MAX_JOIN_TIME: u64 = 60 * DAY;
+const MAX_SHIP_TIME: u64 = 180 * DAY;
 const MAX_ITEMS: u32 = 8;
 const MAX_FANS: u32 = 200;
 const MAX_BACKERS: u32 = 10;
@@ -44,7 +51,7 @@ impl FanOrders {
         tokens: Vec<Address>,
         windows: Windows,
     ) -> Result<(), Error> {
-        if tokens.is_empty() || windows.dispute_from >= windows.tracking_complete {
+        if tokens.is_empty() || windows.dispute_from >= windows.undelivered_refund {
             return Err(Error::BadConfig);
         }
         for token in tokens.iter() {
@@ -88,7 +95,9 @@ impl FanOrders {
             || terms.fee_per_unit < 0
             || terms.max_postage < 0
             || terms.join_deadline <= now
-            || terms.ship_by <= terms.join_deadline.saturating_add(config.windows.lock_deposit)
+            || terms.join_deadline - now > MAX_JOIN_TIME
+            || terms.ship_by <= terms.join_deadline + config.windows.lock_deposit
+            || terms.ship_by - terms.join_deadline > MAX_SHIP_TIME
         {
             return Err(Error::BadTerms);
         }
@@ -126,7 +135,6 @@ impl FanOrders {
             organiser: organiser.clone(),
             terms,
             status: Status::Open,
-            cap,
             deposit_bps,
             sold,
             units: 0,
@@ -145,6 +153,7 @@ impl FanOrders {
             postage_released: 0,
             backer_rewards: 0,
             completed_purchase: 0,
+            completed_parcels: 0,
             money_in: 0,
             money_out: 0,
             cursor: 0,
@@ -153,6 +162,7 @@ impl FanOrders {
             default_scanning: false,
             receipt_hash: None,
             box_photo_hash: None,
+            box_confirmed: false,
             extension: Extension { new_ship_by: 0, approved_units: 0, granted: false },
         };
         save_order(&env, id, &order);
@@ -189,7 +199,9 @@ impl FanOrders {
         order.units += quote.units;
         order.purchase += quote.purchase;
         order.shipping += quote.shipping;
-        if order.purchase > order.cap {
+        // The cap covers all of the organiser's orders that are still running.
+        change_open_purchase(&env, &order.organiser, quote.purchase);
+        if open_purchase(&env, &order.organiser) > Self::cap_for(&record(&env, &order.organiser)) {
             return Err(Error::OverCap);
         }
         take(&env, &mut order, &fan, quote.total);
@@ -240,6 +252,7 @@ impl FanOrders {
         order.units -= record.units;
         order.purchase -= record.purchase;
         order.shipping -= record.shipping;
+        change_open_purchase(&env, &order.organiser, -record.purchase);
         let refund = record.purchase + record.organiser_fee + record.app_fee;
         let mut list = fans(&env, order_id);
         if let Some(i) = list.first_index_of(&fan) {
@@ -303,6 +316,7 @@ impl FanOrders {
             }
             Self::pay_rest_to_organiser(&env, &mut order)?;
             order.status = Status::Refunded;
+            change_open_purchase(&env, &order.organiser, -order.purchase);
             RefundsFinished { order: order_id }.publish(&env);
         }
         save_order(&env, order_id, &order);
@@ -375,11 +389,25 @@ impl FanOrders {
         Ok(())
     }
 
+    /// A new photo has to be confirmed again.
     pub fn record_box_photo(env: Env, order_id: u64, hash: BytesN<32>) -> Result<(), Error> {
         let mut order = Self::active_for_organiser(&env, order_id)?;
         order.box_photo_hash = Some(hash.clone());
+        order.box_confirmed = false;
         save_order(&env, order_id, &order);
         BoxPhotoRecorded { order: order_id, hash }.publish(&env);
+        Ok(())
+    }
+
+    /// Attestor only. Confirms the box behind the recorded photo hash arrived.
+    /// Home postage can be requested from then on.
+    pub fn confirm_box(env: Env, order_id: u64) -> Result<(), Error> {
+        config(&env).attestor.require_auth();
+        let mut order = Self::active(&env, order_id)?;
+        let hash = order.box_photo_hash.clone().ok_or(Error::NoBoxPhoto)?;
+        order.box_confirmed = true;
+        save_order(&env, order_id, &order);
+        BoxConfirmed { order: order_id, hash }.publish(&env);
         Ok(())
     }
 
@@ -430,6 +458,9 @@ impl FanOrders {
     pub fn request_postage(env: Env, order_id: u64, requests: Vec<PostageRequest>) -> Result<(), Error> {
         Self::check_batch(requests.len())?;
         let order = Self::active_for_organiser(&env, order_id)?;
+        if !order.box_confirmed {
+            return Err(Error::BoxNotConfirmed);
+        }
         for request in requests.iter() {
             let mut fan = store::fan(&env, order_id, &request.fan)?;
             if fan.parcel != Parcel::Waiting {
@@ -568,10 +599,49 @@ impl FanOrders {
             if fan.delivered_at != 0 {
                 return Err(Error::AlreadyDelivered);
             }
+            if fan.parcel == Parcel::Posted && Self::undelivered_too_long(&env, &fan) {
+                return Err(Error::TooLate);
+            }
             fan.delivered_at = env.ledger().timestamp();
             save_fan(&env, order_id, &address, &fan);
             MarkedDelivered { order: order_id, fan: address }.publish(&env);
         }
+        Ok(())
+    }
+
+    /// Attestor only. Rejects false tracking of parcels not marked delivered. The
+    /// parcel waits for tracking again and the default rules apply to it. After a
+    /// default the fan is refunded from the deposit right away instead.
+    pub fn reject_tracking(env: Env, order_id: u64, fans: Vec<Address>) -> Result<(), Error> {
+        config(&env).attestor.require_auth();
+        Self::check_batch(fans.len())?;
+        let mut order = Self::shipping(&env, order_id)?;
+        for address in fans.iter() {
+            let mut fan = store::fan(&env, order_id, &address)?;
+            if fan.parcel != Parcel::Posted && fan.parcel != Parcel::Disputed {
+                return Err(Error::ParcelNotPosted);
+            }
+            if fan.delivered_at != 0 {
+                return Err(Error::AlreadyDelivered);
+            }
+            fan.parcel = Parcel::Waiting;
+            fan.tracking_hash = None;
+            fan.tracked_at = 0;
+            fan.disputed_at = 0;
+            order.tracked -= 1;
+            if fan.postage_released {
+                // Released postage without tracking again. New tracking takes it
+                // back out, and the postage itself is never paid a second time.
+                order.postage_outstanding += 1;
+            }
+            TrackingRejected { order: order_id, fan: address.clone() }.publish(&env);
+            if order.status == Status::Defaulted {
+                Self::refund_from_deposit(&env, order_id, &mut order, &address, &mut fan)?;
+            } else {
+                save_fan(&env, order_id, &address, &fan);
+            }
+        }
+        save_order(&env, order_id, &order);
         Ok(())
     }
 
@@ -588,7 +658,7 @@ impl FanOrders {
         Ok(())
     }
 
-    /// Anyone. Completes a parcel whose waiting time has run out.
+    /// Anyone. Completes a parcel 7 days after it was marked delivered.
     pub fn complete_parcel(env: Env, order_id: u64, fan: Address) -> Result<(), Error> {
         let mut order = Self::shipping(&env, order_id)?;
         let mut record = store::fan(&env, order_id, &fan)?;
@@ -603,6 +673,25 @@ impl FanOrders {
         Ok(())
     }
 
+    /// Anyone. Refunds a fan from the deposit when the parcel was never marked
+    /// delivered in the 90 days after tracking.
+    pub fn refund_undelivered(env: Env, order_id: u64, fan: Address) -> Result<(), Error> {
+        let mut order = Self::shipping(&env, order_id)?;
+        let mut record = store::fan(&env, order_id, &fan)?;
+        if record.parcel != Parcel::Posted {
+            return Err(Error::ParcelNotPosted);
+        }
+        if record.delivered_at != 0 {
+            return Err(Error::AlreadyDelivered);
+        }
+        if !Self::undelivered_too_long(&env, &record) {
+            return Err(Error::TooEarly);
+        }
+        Self::refund_from_deposit(&env, order_id, &mut order, &fan, &mut record)?;
+        save_order(&env, order_id, &order);
+        Ok(())
+    }
+
     // ---- Disputes ----
 
     pub fn open_dispute(env: Env, order_id: u64, fan: Address) -> Result<(), Error> {
@@ -613,7 +702,7 @@ impl FanOrders {
         if record.parcel != Parcel::Posted {
             return Err(Error::ParcelNotPosted);
         }
-        if Self::can_auto_complete(&env, &record) {
+        if Self::can_auto_complete(&env, &record) || Self::undelivered_too_long(&env, &record) {
             return Err(Error::TooLate);
         }
         if record.delivered_at == 0 && now < record.tracked_at + config(&env).windows.dispute_from {
@@ -809,8 +898,11 @@ impl FanOrders {
         order.backer_rewards = 0;
         let to_organiser = Self::pay_rest_to_organiser(&env, &mut order)?;
 
-        // An order only builds a record if most of its value was delivered.
-        let counted = order.status == Status::Active && order.completed_purchase * 2 > order.purchase;
+        // Small orders and orders where most of the value failed build no record.
+        let counted = order.status == Status::Active
+            && order.completed_parcels >= RECORD_MIN_PARCELS
+            && order.completed_purchase >= RECORD_MIN_PURCHASE
+            && order.completed_purchase * 2 > order.purchase;
         if counted {
             let mut record = record(&env, &order.organiser);
             record.completed_orders += 1;
@@ -818,6 +910,7 @@ impl FanOrders {
             write(&env, &DataKey::Record(order.organiser.clone()), &record);
         }
         order.status = Status::Closed;
+        change_open_purchase(&env, &order.organiser, -order.purchase);
         save_order(&env, order_id, &order);
         OrderClosed { order: order_id, to_backers: deposit_paid + rewards_paid, to_organiser, counted }
             .publish(&env);
@@ -879,8 +972,14 @@ impl FanOrders {
         record(&env, &organiser)
     }
 
+    /// Most purchase money the organiser's running orders may hold together.
     pub fn organiser_cap(env: Env, organiser: Address) -> i128 {
         Self::cap_for(&record(&env, &organiser))
+    }
+
+    /// Purchase money of all the organiser's orders not Closed or Refunded.
+    pub fn organiser_open_purchase(env: Env, organiser: Address) -> i128 {
+        open_purchase(&env, &organiser)
     }
 
     pub fn id_flag(env: Env, organiser: Address) -> u64 {
@@ -934,11 +1033,7 @@ impl FanOrders {
     }
 
     fn cap_for(record: &Record) -> i128 {
-        if record.completed_orders == 0 {
-            FIRST_ORDER_CAP
-        } else {
-            record.largest_completed * 2
-        }
+        (record.largest_completed * 2).clamp(MIN_CAP, MAX_CAP)
     }
 
     fn price(order: &Order, quantities: &Vec<u32>) -> Result<Quote, Error> {
@@ -1023,10 +1118,13 @@ impl FanOrders {
     }
 
     fn can_auto_complete(env: &Env, fan: &Fan) -> bool {
-        let now = env.ledger().timestamp();
-        let windows = config(env).windows;
-        (fan.delivered_at != 0 && now >= fan.delivered_at + windows.delivered_complete)
-            || now >= fan.tracked_at + windows.tracking_complete
+        fan.delivered_at != 0
+            && env.ledger().timestamp() >= fan.delivered_at + config(env).windows.delivered_complete
+    }
+
+    fn undelivered_too_long(env: &Env, fan: &Fan) -> bool {
+        fan.delivered_at == 0
+            && env.ledger().timestamp() >= fan.tracked_at + config(env).windows.undelivered_refund
     }
 
     /// Takes a settled parcel out of the group that shares the deposit.
@@ -1067,6 +1165,7 @@ impl FanOrders {
         fan.parcel = Parcel::Completed;
         Self::settle(order, fan);
         order.completed_purchase += fan.purchase;
+        order.completed_parcels += 1;
         let reward =
             organiser_fee * BACKER_FEE_BPS * order.backer_deposit / (BPS * order.deposit_required);
         order.backer_rewards += reward;

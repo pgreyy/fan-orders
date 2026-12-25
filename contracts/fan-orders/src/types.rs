@@ -12,8 +12,8 @@ pub struct Windows {
     pub delivered_complete: u64,
     /// Time after tracking when an undelivered parcel can be disputed.
     pub dispute_from: u64,
-    /// Time after tracking when an undisputed parcel completes by itself.
-    pub tracking_complete: u64,
+    /// Time after tracking when a parcel never marked delivered is refunded.
+    pub undelivered_refund: u64,
     /// Time the resolver has to decide a dispute.
     pub resolve: u64,
     /// Time after the ship-by date before a default can be declared.
@@ -31,7 +31,7 @@ impl Windows {
             pay_postage: 21 * DAY,
             delivered_complete: 7 * DAY,
             dispute_from: 45 * DAY,
-            tracking_complete: 90 * DAY,
+            undelivered_refund: 90 * DAY,
             resolve: 14 * DAY,
             default_grace: 7 * DAY,
             max_extension: 30 * DAY,
@@ -118,8 +118,6 @@ pub struct Order {
     pub organiser: Address,
     pub terms: Terms,
     pub status: Status,
-    /// Largest purchase money total this order may reach.
-    pub cap: i128,
     pub deposit_bps: u32,
     /// Units sold per item.
     pub sold: Vec<u32>,
@@ -135,7 +133,7 @@ pub struct Order {
     pub waiting_purchase: i128,
     pub unsettled: u32,
     pub settled: u32,
-    /// Parcels that have ever had tracking.
+    /// Parcels with tracking, settled ones included. Rejected tracking is taken out.
     pub tracked: u32,
     /// Parcels with released postage and no tracking yet.
     pub postage_outstanding: u32,
@@ -143,6 +141,7 @@ pub struct Order {
     /// Backers' part of the organiser fee, held until close.
     pub backer_rewards: i128,
     pub completed_purchase: i128,
+    pub completed_parcels: u32,
     pub money_in: i128,
     pub money_out: i128,
     /// Position in the fan list for batched payouts.
@@ -153,6 +152,8 @@ pub struct Order {
     pub default_scanning: bool,
     pub receipt_hash: Option<BytesN<32>>,
     pub box_photo_hash: Option<BytesN<32>>,
+    /// Set by the attestor. Home postage can only be requested afterwards.
+    pub box_confirmed: bool,
     pub extension: Extension,
 }
 
@@ -245,6 +246,8 @@ pub enum DataKey {
     Fan(u64, Address),
     Backers(u64),
     Record(Address),
+    /// Purchase money of an organiser's orders that are not Closed or Refunded.
+    OpenPurchase(Address),
     IdFlag(Address),
     Credit(Address, Address),
 }
@@ -292,4 +295,6 @@ pub enum Error {
     DefaultInProgress = 37,
     NotEnoughHeld = 38,
     OrganiserCannotJoin = 39,
+    NoBoxPhoto = 40,
+    BoxNotConfirmed = 41,
 }

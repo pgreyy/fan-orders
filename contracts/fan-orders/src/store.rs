@@ -57,6 +57,15 @@ pub fn record(env: &Env, organiser: &Address) -> Record {
     })
 }
 
+pub fn open_purchase(env: &Env, organiser: &Address) -> i128 {
+    read(env, &DataKey::OpenPurchase(organiser.clone())).unwrap_or(0)
+}
+
+pub fn change_open_purchase(env: &Env, organiser: &Address, change: i128) {
+    let total = open_purchase(env, organiser) + change;
+    write(env, &DataKey::OpenPurchase(organiser.clone()), &total);
+}
+
 /// Moves money from `from` into the contract and books it on the order.
 pub fn take(env: &Env, order: &mut Order, from: &Address, amount: i128) {
     if amount > 0 {

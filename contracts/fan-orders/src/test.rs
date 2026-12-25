@@ -25,6 +25,18 @@ struct Setup {
     minted: i128,
 }
 
+fn terms(env: &Env, token: &Address, min_units: u32, price: i128, shipping: i128, fee: i128) -> Terms {
+    Terms {
+        token: token.clone(),
+        items: vec![env, Item { price, group_shipping: shipping, max_quantity: 1_000 }],
+        min_units,
+        join_deadline: T0 + 7 * DAY,
+        ship_by: T0 + 30 * DAY,
+        fee_per_unit: fee,
+        max_postage: 5 * USDC,
+    }
+}
+
 /// Opens an order with a 7 day join deadline and a 30 day ship-by date, and
 /// lets `fan_count` fans join with one unit each.
 fn setup(fan_count: u32, min_units: u32, largest_completed: i128) -> Setup {
@@ -55,18 +67,7 @@ fn setup(fan_count: u32, min_units: u32, largest_completed: i128) -> Setup {
         env.as_contract(&id, || write(&env, &DataKey::Record(organiser.clone()), &record));
     }
     mint.mint(&organiser, &BIG_START);
-    contract.open_order(
-        &organiser,
-        &Terms {
-            token: asset.clone(),
-            items: vec![&env, Item { price: PRICE, group_shipping: SHIPPING, max_quantity: 100 }],
-            min_units,
-            join_deadline: T0 + 7 * DAY,
-            ship_by: T0 + 30 * DAY,
-            fee_per_unit: FEE,
-            max_postage: 5 * USDC,
-        },
-    );
+    contract.open_order(&organiser, &terms(&env, &asset, min_units, PRICE, SHIPPING, FEE));
     let mut fans = Vec::new(&env);
     for _ in 0..fan_count {
         let fan = Address::generate(&env);
@@ -84,9 +85,14 @@ fn setup(fan_count: u32, min_units: u32, largest_completed: i128) -> Setup {
 impl Setup {
     /// Money in = money out + money held, against real token balances.
     fn check_money(&self) {
-        let order = self.contract.get_order(&1);
         let held = self.token.balance(&self.contract.address);
-        assert_eq!(order.money_in, order.money_out + held);
+        let (mut money_in, mut money_out) = (0, 0);
+        for id in 1..=self.contract.order_count() {
+            let order = self.contract.get_order(&id);
+            money_in += order.money_in;
+            money_out += order.money_out;
+        }
+        assert_eq!(money_in, money_out + held);
         let outside: i128 = self.fans.iter().map(|f| self.token.balance(&f)).sum::<i128>()
             + self.token.balance(&self.organiser)
             + self.token.balance(&self.app_wallet);
@@ -193,4 +199,237 @@ fn dispute_timeout_both_ways() {
         s.check_money();
         assert_eq!(s.token.balance(&s.contract.address), 0);
     }
+}
+
+impl Setup {
+    fn list(&self, fans: &[&Address]) -> Vec<Address> {
+        let mut list = Vec::new(&self.env);
+        for fan in fans {
+            list.push_back((*fan).clone());
+        }
+        list
+    }
+
+    fn set_largest_completed(&self, largest_completed: i128) {
+        let record = Record { completed_orders: 1, largest_completed, defaulted: false };
+        self.env.as_contract(&self.contract.address, || {
+            write(&self.env, &DataKey::Record(self.organiser.clone()), &record)
+        });
+    }
+
+    fn balance(&self, address: &Address) -> i128 {
+        self.token.balance(address)
+    }
+
+    fn outstanding(&self) -> u32 {
+        self.contract.get_order(&1).postage_outstanding
+    }
+}
+
+const PAID: i128 = PURCHASE + FEE + APP_FEE;
+
+#[test]
+fn limits() {
+    // One cap for two open orders, at the 500 floor and at the 5,000 ceiling.
+    let mut s = setup(0, 1, 0);
+    let mint = StellarAssetClient::new(&s.env, &s.token.address);
+    let open = |s: &Setup, price, shipping, fee| {
+        s.contract.open_order(&s.organiser, &terms(&s.env, &s.token.address, 1, price, shipping, fee))
+    };
+    let second = open(&s, PRICE, SHIPPING, FEE);
+    let mut buyers = Vec::new(&s.env);
+    for _ in 0..4 {
+        let buyer = Address::generate(&s.env);
+        mint.mint(&buyer, &BIG_START);
+        s.minted += BIG_START;
+        s.fans.push_back(buyer.clone());
+        buyers.push_back(buyer);
+    }
+    let buyer = |i: u32| buyers.get_unchecked(i);
+    let join = |order: u64, i: u32, units: u32| s.contract.try_join(&order, &buyer(i), &vec![&s.env, units]);
+    for (largest, cap) in [(100, 500), (249, 500), (400, 800), (2_500, 5_000), (4_000, 5_000)] {
+        s.set_largest_completed(largest * USDC);
+        assert_eq!(s.contract.organiser_cap(&s.organiser), cap * USDC);
+    }
+    s.set_largest_completed(100 * USDC);
+    assert!(join(1, 0, 15).is_ok()); // 300
+    assert_eq!(join(second, 1, 11), Err(Ok(Error::OverCap))); // 520 in total
+    assert!(join(second, 1, 10).is_ok()); // 500 in total
+    assert_eq!(join(1, 2, 1), Err(Ok(Error::OverCap)));
+    s.set_largest_completed(4_000 * USDC);
+    assert!(join(1, 2, 225).is_ok()); // 5,000 in total
+    assert_eq!(join(second, 3, 1), Err(Ok(Error::OverCap)));
+    assert_eq!(s.contract.organiser_open_purchase(&s.organiser), 5_000 * USDC);
+    s.check_money();
+    // A finished refund frees the cap again.
+    s.at_day(10);
+    assert_eq!(s.contract.refund_batch(&1, &20), Status::Refunded);
+    assert_eq!(s.contract.organiser_open_purchase(&s.organiser), 200 * USDC);
+    s.check_money();
+
+    // (parcels, purchase money each, does the order count)
+    for (parcels, each, counts) in [(4u32, 20, false), (5, 9, false), (5, 10, true)] {
+        let s = setup(5, 6, 0);
+        let id = open(&s, (each - 1) * USDC, USDC, USDC / 2);
+        let fans = s.fans.slice(0..parcels);
+        for fan in fans.iter() {
+            s.contract.join(&id, &fan, &vec![&s.env, 1]);
+        }
+        s.at_day(7);
+        s.contract.fund_deposit(&id, &s.organiser, &s.contract.deposit_needed_now(&id));
+        for fan in fans.iter() {
+            let hash = BytesN::from_array(&s.env, &[7; 32]);
+            s.contract.submit_tracking(&id, &vec![&s.env, Tracking { fan: fan.clone(), hash }]);
+            s.contract.confirm_parcel(&id, &fan);
+        }
+        s.contract.close_order(&id);
+        s.check_money();
+        let record = s.contract.organiser_record(&s.organiser);
+        assert_eq!(record.completed_orders, counts as u32);
+        assert_eq!(record.largest_completed, if counts { 50 * USDC } else { 0 });
+        assert_eq!(s.contract.organiser_cap(&s.organiser), 500 * USDC);
+    }
+}
+
+#[test]
+fn abuse() {
+    let s = setup(6, 6, 0);
+    let fan = |i: u32| s.fans.get_unchecked(i);
+    let postage = 3 * USDC;
+    s.lock_deposit();
+    s.at_day(8);
+    let mut requests = Vec::new(&s.env);
+    for i in 0..3 {
+        requests.push_back(PostageRequest { fan: fan(i), amount: postage });
+    }
+    assert_eq!(s.contract.try_request_postage(&1, &requests), Err(Ok(Error::BoxNotConfirmed)));
+    assert_eq!(s.contract.try_confirm_box(&1), Err(Ok(Error::NoBoxPhoto)));
+    s.contract.record_box_photo(&1, &BytesN::from_array(&s.env, &[1; 32]));
+    assert_eq!(s.contract.try_request_postage(&1, &requests), Err(Ok(Error::BoxNotConfirmed)));
+    s.contract.confirm_box(&1);
+    s.contract.request_postage(&1, &requests);
+    s.contract.pay_postage(&1, &fan(0));
+    s.contract.pay_postage(&1, &fan(1));
+    s.contract.release_postage(&1, &s.list(&[&fan(0), &fan(1)]));
+    s.track(&fan(0));
+    s.track(&fan(1));
+    assert_eq!(s.outstanding(), 0);
+    s.check_money();
+
+    // Fake tracking goes back to waiting. New tracking releases no postage twice.
+    let organiser_before = s.balance(&s.organiser);
+    for _ in 0..2 {
+        s.contract.reject_tracking(&1, &s.list(&[&fan(0)]));
+        assert_eq!(s.outstanding(), 1);
+        let record = s.contract.get_fan(&1, &fan(0));
+        assert_eq!((record.parcel, record.tracking_hash, record.tracked_at), (Parcel::Waiting, None, 0));
+        s.track(&fan(0));
+        assert_eq!(s.outstanding(), 0);
+    }
+    s.contract.reject_tracking(&1, &s.list(&[&fan(0)]));
+    assert_eq!(s.balance(&s.organiser), organiser_before);
+    s.check_money();
+
+    // Fan 2 never paid postage and is no longer protected. Fan 0 is.
+    s.at_day(37);
+    assert_eq!(s.contract.try_pay_postage(&1, &fan(2)), Err(Ok(Error::TooLate)));
+    assert_eq!(s.contract.try_declare_default(&1, &fan(2)), Err(Ok(Error::NotProtected)));
+    s.contract.declare_default(&1, &fan(0));
+    while !s.contract.default_batch(&1, &20) {}
+    s.check_money();
+    // Deposit of 96 shared by the five protected fans.
+    let share = 96 * USDC / 5;
+    assert_eq!(s.balance(&fan(0)), FAN_START - PAID - postage + share + FEE + APP_FEE);
+    assert_eq!(s.balance(&fan(2)), FAN_START - PURCHASE);
+    assert_eq!(s.contract.get_fan(&1, &fan(2)).parcel, Parcel::Lapsed);
+    for i in 3..6 {
+        assert_eq!(s.balance(&fan(i)), FAN_START - PURCHASE + share);
+    }
+    // After the default a rejected parcel is refunded right away.
+    s.contract.reject_tracking(&1, &s.list(&[&fan(1)]));
+    assert_eq!(s.balance(&fan(1)), s.balance(&fan(0)));
+    s.contract.close_order(&1);
+    s.check_money();
+    assert_eq!(s.balance(&s.contract.address), 0);
+}
+
+#[test]
+fn refunds() {
+    // One fan leaves, then the deposit is only partly funded.
+    let s = setup(6, 5, 0);
+    s.contract.leave(&1, &s.fans.first_unchecked());
+    assert_eq!(s.balance(&s.fans.first_unchecked()), FAN_START);
+    assert_eq!(s.contract.organiser_open_purchase(&s.organiser), 100 * USDC);
+    s.check_money();
+    s.at_day(7);
+    s.contract.fund_deposit(&1, &s.organiser, &(10 * USDC));
+    assert_eq!(s.contract.try_refund_batch(&1, &20), Err(Ok(Error::TooEarly)));
+    s.at_day(10);
+    assert_eq!(s.contract.refund_batch(&1, &20), Status::Refunded);
+    let everyone_whole = |s: &Setup| {
+        s.check_money();
+        for fan in s.fans.iter() {
+            assert_eq!(s.balance(&fan), FAN_START);
+        }
+        assert_eq!(s.balance(&s.organiser), BIG_START);
+        assert_eq!(s.balance(&s.contract.address), 0);
+        assert_eq!(s.contract.organiser_open_purchase(&s.organiser), 0);
+    };
+    everyone_whole(&s);
+
+    // Cancelled after half of the group shipping was returned.
+    let s = setup(5, 5, 0);
+    s.lock_deposit();
+    s.contract.return_shipping(&1, &(5 * USDC));
+    let first = s.fans.first_unchecked();
+    s.contract.pay_shipping(&1, &s.list(&[&first]));
+    assert_eq!(s.balance(&first), FAN_START - PAID + USDC);
+    s.check_money();
+    assert_eq!(s.contract.cancel_order(&1), 95 * USDC);
+    s.check_money();
+    assert_eq!(s.contract.refund_batch(&1, &20), Status::Refunded);
+    everyone_whole(&s);
+}
+
+#[test]
+fn time_rules() {
+    let s = setup(5, 5, 0);
+    let fan = |i: u32| s.fans.get_unchecked(i);
+    s.lock_deposit();
+    let ship_by = T0 + 60 * DAY;
+    assert_eq!(s.contract.try_propose_extension(&1, &(ship_by + 1)), Err(Ok(Error::BadTerms)));
+    s.contract.propose_extension(&1, &ship_by);
+    assert!(!s.contract.approve_extension(&1, &fan(0)));
+    assert!(!s.contract.approve_extension(&1, &fan(1)));
+    assert!(s.contract.approve_extension(&1, &fan(2)));
+    assert_eq!(s.contract.get_order(&1).terms.ship_by, ship_by);
+    s.at_day(37);
+    assert_eq!(s.contract.try_declare_default(&1, &fan(0)), Err(Ok(Error::TooEarly)));
+
+    s.at_day(40);
+    for fan in s.fans.iter() {
+        s.track(&fan);
+    }
+    for i in 2..5 {
+        s.contract.confirm_parcel(&1, &fan(i));
+    }
+    // Fan 0: completes 7 days after delivery.
+    s.contract.mark_delivered(&1, &s.list(&[&fan(0)]));
+    s.at_day(46);
+    assert_eq!(s.contract.try_complete_parcel(&1, &fan(0)), Err(Ok(Error::TooEarly)));
+    s.at_day(47);
+    s.contract.complete_parcel(&1, &fan(0));
+    assert_eq!(s.balance(&fan(0)), FAN_START - PAID);
+    s.check_money();
+    // Fan 1: never marked delivered, refunded 90 days after tracking.
+    s.at_day(129);
+    assert_eq!(s.contract.try_refund_undelivered(&1, &fan(1)), Err(Ok(Error::TooEarly)));
+    s.at_day(130);
+    assert_eq!(s.contract.try_complete_parcel(&1, &fan(1)), Err(Ok(Error::TooEarly)));
+    assert_eq!(s.contract.try_mark_delivered(&1, &s.list(&[&fan(1)])), Err(Ok(Error::TooLate)));
+    s.contract.refund_undelivered(&1, &fan(1));
+    assert_eq!(s.balance(&fan(1)), FAN_START);
+    s.contract.close_order(&1);
+    s.check_money();
+    assert_eq!(s.balance(&s.contract.address), 0);
 }
