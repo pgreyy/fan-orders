@@ -1,12 +1,12 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useSession } from "../client/session";
 import { Flat } from "./Flat";
 import { Logo } from "./Logo";
 
-function Mode() {
+function useMode() {
   const [night, setNight] = useState(false);
   useEffect(() => setNight(document.documentElement.dataset.mode === "dark"), []);
   const change = () => {
@@ -16,27 +16,57 @@ function Mode() {
     setNight(!night);
     dispatchEvent(new Event("kachee-mode"));
   };
+  return { night, change };
+}
+type Mode = ReturnType<typeof useMode>;
+
+const ModeButton = ({ night, change }: Mode) => (
+  <button id="mode" type="button" onClick={change} aria-pressed={night} aria-label={night ? "Switch to light mode" : "Switch to dark mode"}>
+    <svg className="moon" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4 8.500 8.500 0 1 0 20 14.500z" fill="currentColor" /></svg>
+    <svg className="sun" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5" fill="currentColor" /><path d="M12 1v3M12 20v3M1 12h3M20 12h3M4.200 4.200l2.100 2.100M17.700 17.700l2.100 2.100M4.200 19.800l2.100-2.100M17.700 6.300l2.100-2.100" stroke="currentColor" strokeWidth="2.200" strokeLinecap="round" /></svg>
+  </button>
+);
+
+/** Phones only: the three lines and the panel under the header. */
+function Menu({ night, change }: Mode) {
+  const { me, signOut } = useSession(), path = usePathname();
+  const [open, setOpen] = useState(false), box = useRef<HTMLDivElement>(null), button = useRef<HTMLButtonElement>(null);
+  useEffect(() => setOpen(false), [path]);
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: PointerEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false); };
+    const key = (e: KeyboardEvent) => { if (e.key === "Escape") { setOpen(false); button.current?.focus(); } };
+    document.addEventListener("pointerdown", away);
+    document.addEventListener("keydown", key);
+    return () => { document.removeEventListener("pointerdown", away); document.removeEventListener("keydown", key); };
+  }, [open]);
   return (
-    <button id="mode" type="button" onClick={change} aria-pressed={night} aria-label={night ? "Switch to light mode" : "Switch to dark mode"}>
-      <svg className="moon" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4 8.500 8.500 0 1 0 20 14.500z" fill="currentColor" /></svg>
-      <svg className="sun" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5" fill="currentColor" /><path d="M12 1v3M12 20v3M1 12h3M20 12h3M4.200 4.200l2.100 2.100M17.700 17.700l2.100 2.100M4.200 19.800l2.100-2.100M17.700 6.300l2.100-2.100" stroke="currentColor" strokeWidth="2.200" strokeLinecap="round" /></svg>
-    </button>
+    <div className="menu" ref={box}>
+      <button ref={button} type="button" className={open ? "lines x" : "lines"} onClick={() => setOpen(!open)}
+        aria-expanded={open} aria-controls="menu" aria-label={open ? "Close menu" : "Open menu"}><i /><i /><i /></button>
+      <nav id="menu" hidden={!open} aria-label="Menu">
+        <Link href="/orders" onClick={() => setOpen(false)}>Orders</Link>
+        <button type="button" role="switch" aria-checked={night} onClick={change}>Dark mode<i className="switch" /></button>
+        {me && <button type="button" onClick={() => { setOpen(false); void signOut(); }}>Sign out of this device</button>}
+      </nav>
+    </div>
   );
 }
 
 export function Header() {
-  const home = usePathname() === "/";
+  const home = usePathname() === "/", mode = useMode();
   const { me, news } = useSession();
   return (
     <header>
       {home ? <a className="logo" href="#top"><Logo />Kachee</a> : <Link className="logo" href="/"><Logo back="var(--page)" />Kachee</Link>}
       <Link className="link" href="/orders">Orders</Link>
-      <Mode />
+      <ModeButton {...mode} />
       {me
         ? <Link className="mine" href="/me" aria-label={news ? `${me.name}, you have news` : me.name}>
           <Flat id={me.look} /><span>{me.name}</span>{news && <i className="dot" />}
         </Link>
         : <a className="btn" href={home ? "#start" : "/#start"}>Sign up</a>}
+      <Menu {...mode} />
     </header>
   );
 }

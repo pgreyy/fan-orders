@@ -175,13 +175,31 @@ const paper=(()=>{const n=170,g=new T.PlaneGeometry(.17,.26),d=new Float32Array(
 const burst=(x,y,z)=>{C.uO.value.set(x,y,z);C.uT.value=calm?9:0};
 
 /* ---------- layout and camera for the current shape of screen ---------- */
-let w=0,h=0,tall=false,keys=[],pr=Math.min(devicePixelRatio||1,1.75),out={x:6.4,z:3.8};
+let w=0,h=0,tall=false,phone=false,keys=[],pr=Math.min(devicePixelRatio||1,1.75),out={x:6.4,z:3.8};
 const cardH=n=>document.querySelector(`[data-s="${n}"],[data-k="${n}"]`).offsetHeight;
+/* phones open on a small group: one fan each side of Mina and four behind, all inside the screen */
+const GROUP={1:[-3.95,1.2],3:[-2.15,-1.7],8:[2.15,-1.7],2:[-4.7,-3.4],4:[4.7,-3.4]}, YOU={x:3.95,z:1.3};
+/** Backs the camera away until the group and the whole box fit between the item cards and the scroll button. */
+function groupKey(K){
+  const pts=[];for(const x of[-2.75,2.75])for(const z of[MZ-1.3,MZ+1.45])pts.push(V(x,0,z),V(x,TOP,z));
+  const add=(id,x,y,z,k)=>{for(const[px,py]of ART.s[id].p)pts.push(V(x+(px-160)/100*k,y+(444-py)/100*k,z))};
+  add('mina',MX,TOP+.02,MZ,1.18);for(const i in GROUP)add('f'+i,GROUP[i][0],.17,GROUP[i][1],1);
+  for(const x of[-1.6,1.6])pts.push(V(YOU.x+x,0,YOU.z),V(YOU.x+x,4.9,YOU.z));
+  const hint=$('hint'),bottom=document.querySelector('.hero .hold').offsetHeight-(hint.offsetHeight?hint.offsetHeight+24:10);
+  const top=Math.min(document.querySelector('#hits').getBoundingClientRect().bottom+scrollY+10,bottom-120);
+  const t=V(0,2.4,.5),u=V(0,.22,1).normalize(),eye=new T.PerspectiveCamera(28,w/h,1,160),q=V(0,0,0);let l,r,a,b,D=12;
+  for(;D<120;D*=1.015){
+    eye.position.copy(t).addScaledVector(u,D);eye.lookAt(t);eye.updateMatrixWorld();l=a=1e9;r=b=-1e9;
+    for(const v of pts){q.copy(v).project(eye);const x=(q.x+1)/2*w,y=(1-q.y)/2*h;l=Math.min(l,x);r=Math.max(r,x);a=Math.min(a,y);b=Math.max(b,y)}
+    if(r-l<=w*.93&&b-a<=bottom-top)break;
+  }
+  return K(eye.position.toArray(),t.toArray(),.5-(l+r)/2/w,((a+b)/2-(top+bottom)/2)/h);
+}
 function layout(){
-  w=innerWidth;h=canvas.clientHeight||innerHeight;tall=w/h<1.15;const a=w/h;U.uFar.value=tall?1.7:1;
+  w=innerWidth;h=canvas.clientHeight||innerHeight;tall=w/h<1.15;phone=tall&&w<768;const a=w/h;U.uFar.value=tall?1.7:1;
   gl.setPixelRatio(pr);gl.setSize(w,h,false);cam.aspect=a;
   const rows=tall?[5,5,5,5,5,5,5,4]:[8,9,10,12];let i=0;
-  rows.forEach((n,r)=>{for(let k=0;k<n;k++){const f=fans[i++];f.x=(k-(n-1)/2)*(tall?2.35:2.62*clamp(a/1.85,1,1.32))+(tall?(r%2?.55:-.55):0)+((i*13)%7-3)*.05;f.z=-1.9-r*(tall?2.9:2.7)+((i*29)%7-3)*.06}});
+  rows.forEach((n,r)=>{for(let k=0;k<n;k++){const f=fans[i++];f.x=(k-(n-1)/2)*(tall?2.35:2.62*clamp(a/1.85,1,1.32))+(tall?(r%2?.55:-.55):0)+((i*13)%7-3)*.05;f.z=-1.9-r*(tall?2.9:2.7)+((i*29)%7-3)*.06;f.at=[f.x,f.z]}});
   you.sx=tall?3.5:3.7;you.sz=MZ+.1;out=tall?{x:-3.1,z:4.4}:{x:6.8,z:3.9};
   album.x=out.x-(tall?2.3:2.7);album.z=out.z+.2;postage.x=out.x+(tall?2.5:3.2);postage.z=out.z-.5;
   bigBox.x=tall?-3.3:-4.7;bigBox.z=MZ+.4;
@@ -201,6 +219,7 @@ function layout(){
     keys=[K([-1,7.6,Math.min(46,15.6/(1-top))],[.2,1.8,-2],0,-top/2),F(1,[.03,.2,1],[out.x,2.1,out.z],5.4,8.4),F(2,[.03,.2,1],[-1.4,2.4,2],6,8.4),F(2,[0,.55,1],[0,0,-8],14.5,12.5),F(4,[-.08,.2,1],[.3,2.6,.6],7,8.2),
       F(5,[-.08,.2,1],[-1.4,3,.6],8,9.4),F(5,[0,.42,1],[0,.4,-6],12,12),F(7,[.02,.2,1],[.7,2.6,0],7,9.4),F(7,[0,.55,1],[0,0,-7.5],14.5,12.5,$('pay').classList.contains('on')?0:100),F(9,[0,.12,1],[X.orgs,2.8,0],7.6,11.6),F(10,[0,.1,1],[X.orders,2.3,0],6,10.8),F(11,[-.1,.12,1],[X.cta,3.7,0],8.6,6)];
   }
+  if(phone)keys[0]=groupKey(K);
   dirty=true;
 }
 
@@ -254,9 +273,9 @@ function frame(s,t,dt){
 
   // the table is cleared, then filled again one person at a time
   const clear=ss(.12,.62,s);
-  fans.forEach((o,k)=>{const d=((k*17)%39)/39,a=1-ss(.1+d*.28,.42+d*.28,s),b=ss(2.25+d*.45,2.5+d*.45,s),v=s<1.2?a:b;o.lift=(1-v)*(1-v)*13;o.show=v>.01?1:0});
+  fans.forEach((o,k)=>{const d=((k*17)%39)/39,a=1-ss(.1+d*.28,.42+d*.28,s),b=ss(2.25+d*.45,2.5+d*.45,s),v=s<1.2?phone&&!GROUP[k]?0:a:b;[o.x,o.z]=phone&&s<1.2&&GROUP[k]||o.at;o.lift=(1-v)*(1-v)*13;o.show=v>.01?1:0});
   const want=s>3.03||s<.3?1:0;joinT=calm?want:clamp(joinT+(want?dt/.8:-dt/.8));
-  {const k=ss(0,1,joinT);you.x=lerp(out.x,you.sx,k);you.z=lerp(out.z,you.sz,k);you.lift=Math.sin(joinT*Math.PI)*2.4}
+  {const k=ss(0,1,joinT);const first=phone&&s<1.5;you.x=lerp(out.x,first?YOU.x:you.sx,k);you.z=lerp(out.z,first?YOU.z:you.sz,k);you.lift=Math.sin(joinT*Math.PI)*2.4}
   for(const o of[album,postage]){const v=ss(.55,.85,s)*(1-ss(1.3,1.6,s));o.lift=(1-v)*9;o.show=v>.01?1:0}
 
   // Mina arrives, then the deposit slides in under her and the clear box locks over it
@@ -283,7 +302,7 @@ function frame(s,t,dt){
   // the orders stop: open = on its base, coming up = hovering over it, wanted = clear and empty with fans waiting
   tabT=calm?1:clamp(tabT+dt/.55);goods.forEach(o=>{const v=clamp(tabT*1.5-o.i*.25),soon=tab==='soon'?1:0;o.y=.1+soon*(.5+(calm?0:Math.sin(t*1.6+o.i*1.3)*.1));o.lift=0;o.dy=Math.pow(1-v,2)*7;o.show=LIST[tab][o.i]?1:0});
   eager.forEach((o,k)=>{const v=clamp(tabT*1.7-(k%2)*.3-o.i*.15);o.show=tab==='want'&&LIST.want[o.i]&&v>.01?1:0;o.lift=Math.pow(1-v,2)*7});
-  held.forEach(o=>{const f=fans[o.f];o.show=s<1.2?f.show:0;o.lift=f.lift});
+  held.forEach(o=>{const f=fans[o.f];o.show=s<1.2?f.show:0;o.lift=f.lift;o.x=f.x+.1;o.z=f.z+.22});
 
   // your stand
   me.lift=hop<.9?Math.sin(clamp(hop/.9)*Math.PI)*2.6:0;me.spin=hop<.9?ss(0,.9,hop)*Math.PI*2:0;
