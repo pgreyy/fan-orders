@@ -8,5 +8,5 @@
     "skipLibCheck": true,
     "types": ["node"]
   },
-  "include": ["client/src", "demo"]
+  "include": ["client/src", "demo", "scripts"]
 }

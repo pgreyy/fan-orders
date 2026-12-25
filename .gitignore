@@ -9,3 +9,8 @@ _private/
 *.pem
 *.key
 test_snapshots/
+.next/
+.vercel/
+next-env.d.ts
+*.tsbuildinfo
+!web/.env.example

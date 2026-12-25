@@ -1,5 +1,5 @@
 {
-  "name": "fan-orders",
+  "name": "kachee",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -8,6 +8,10 @@
   },
   "scripts": {
     "demo": "bash demo/run.sh",
+    "dev:web": "npm run dev --workspace web",
+    "build:web": "npm run build --workspace web",
+    "deploy:site": "bash scripts/run.sh deploy-site",
+    "seed:site": "bash scripts/run.sh seed-site",
     "typecheck": "tsc"
   },
   "dependencies": {
@@ -15,9 +19,13 @@
     "@stellar/stellar-sdk": "^17.5.0"
   },
   "devDependencies": {
+    "@neondatabase/serverless": "^1.2.2",
     "@types/node": "^22.20.8",
     "tsx": "^4.23.16",
     "typescript": "^7.1.2"
   },
-  "exports": "./client/src/index.ts"
+  "exports": "./client/src/index.ts",
+  "workspaces": [
+    "web"
+  ]
 }

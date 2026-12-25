@@ -11,13 +11,13 @@ import type { ControlSigner, Network, Sent } from "./index.js";
 /** Must match CONTEXT in the contract byte for byte. */
 const CONTEXT = new TextEncoder().encode("fan-orders-control/v1");
 
-/** An ML-DSA-65 key pair that lives in memory only. */
+/** An ML-DSA-65 key pair. Random by default, or rebuilt from a 32 byte seed. */
 export class ControlKey {
   readonly publicKey: Uint8Array;
   readonly #secretKey: Uint8Array;
 
-  constructor() {
-    const { publicKey, secretKey } = ml_dsa65.keygen();
+  constructor(seed?: Uint8Array) {
+    const { publicKey, secretKey } = ml_dsa65.keygen(seed);
     this.publicKey = publicKey;
     this.#secretKey = secretKey;
   }
