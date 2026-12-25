@@ -1,0 +1,17 @@
+/* Everything that is not on the landing page. Same tokens, corners, borders and sizes as design.css. */
+body:has(.page){background:var(--page)}html:has(.page){background:var(--page)}
+body:has(.page) header{background:color-mix(in srgb,var(--page) 97%,transparent);border-bottom:1px solid var(--line);color:var(--ink)}
+body:has(.page) #mode{background:var(--band)}
+.stand{display:block}
+.mine{display:flex;align-items:center;gap:8px;flex:none;position:relative;height:44px;padding:0 12px 0 6px!important;border-radius:12px;background:var(--btn);color:var(--ink)}
+body.plain .mine,body:has(.page) .mine{background:var(--band)}
+.mine .stand{width:28px;height:44px;overflow:hidden}.mine .flat{width:28px;margin-top:2px}.mine span:not(.stand){max-width:9em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dot{position:absolute;top:-4px;right:-4px;width:14px;height:14px;border-radius:50%;background:var(--accent);border:2px solid var(--page)}
+@media(max-width:480px){.mine span:not(.stand){max-width:4.6em}}
+a.linkbtn{display:flex;align-items:center;justify-content:center}
+.btn:disabled{cursor:default;opacity:.72;filter:none}
+.spin{width:18px;height:18px;margin-right:10px;border:3px solid currentColor;border-right-color:transparent;border-radius:50%;animation:turn .8s linear infinite;flex:none}@keyframes turn{to{transform:rotate(1turn)}}
+/* no 3D on this device */
+.stills{display:none}.still .stills{display:flex;flex:1;justify-content:center;align-items:flex-end;gap:2vw}.still .stills .flat{width:min(16vw,260px)}
+.still .hold{gap:4vw}.still .hero .hold{flex-direction:column;align-items:center;justify-content:flex-start}.still .o>.flat{width:96px;margin:0 auto 10px}
+@media(max-aspect-ratio:23/20){.still .hold{flex-direction:column-reverse;justify-content:flex-start;padding-top:80px}.still .hero .hold{flex-direction:column}.still .stills .flat{width:22vw;max-width:130px}.still .o>.flat{display:none}}

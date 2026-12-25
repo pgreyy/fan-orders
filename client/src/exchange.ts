@@ -3,8 +3,8 @@
  * their own test currency in one transaction.
  */
 import { Contract, Keypair, xdr } from "@stellar/stellar-sdk";
-import { Client as ExchangeBindings, Errors as ExchangeErrors } from "./exchange-bindings.js";
-import type { Network, Sent } from "./index.js";
+import { Client as ExchangeBindings, Errors as ExchangeErrors } from "./exchange-bindings.ts";
+import type { Network, Sent } from "./index.ts";
 
 export { ExchangeErrors };
 

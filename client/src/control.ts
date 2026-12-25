@@ -5,8 +5,8 @@
  */
 import { Contract, Keypair, xdr } from "@stellar/stellar-sdk";
 import { ml_dsa65 } from "@noble/post-quantum/ml-dsa.js";
-import { Client as ControlBindings } from "./control-bindings.js";
-import type { ControlSigner, Network, Sent } from "./index.js";
+import { Client as ControlBindings } from "./control-bindings.ts";
+import type { ControlSigner, Network, Sent } from "./index.ts";
 
 /** Must match CONTEXT in the contract byte for byte. */
 const CONTEXT = new TextEncoder().encode("fan-orders-control/v1");

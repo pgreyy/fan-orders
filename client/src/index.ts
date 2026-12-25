@@ -12,15 +12,15 @@ import {
   TransactionBuilder, authorizeEntry, inspectAuthEntry, rpc, scValToNative, xdr,
 } from "@stellar/stellar-sdk";
 import type { AssembledTransaction, Result } from "@stellar/stellar-sdk/contract";
-import { Client as Bindings, Errors } from "./bindings.js";
+import { Client as Bindings, Errors } from "./bindings.ts";
 
 export { Bindings, Errors };
-export { ControlAccountClient, ControlKey, controlConstructorArgs } from "./control.js";
-export { ExchangeClient, ExchangeErrors, RATE_SCALE, exchangeConstructorArgs } from "./exchange.js";
-export { Parcel, RefundReason, Status } from "./bindings.js";
+export { ControlAccountClient, ControlKey, controlConstructorArgs } from "./control.ts";
+export { ExchangeClient, ExchangeErrors, RATE_SCALE, exchangeConstructorArgs } from "./exchange.ts";
+export { Parcel, RefundReason, Status } from "./bindings.ts";
 export type {
   Backer, Config, Extension, Fan, Item, Order, PostageRequest, Quote, Terms, Tracking, Windows,
-} from "./bindings.js";
+} from "./bindings.ts";
 
 type Methods = Omit<Bindings, "options" | "fromJSON" | "spec" | "invoke" | "txFromJSON" | "txFromXDR">;
 export type FunctionName = {

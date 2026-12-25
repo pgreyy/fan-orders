@@ -46,7 +46,7 @@ const dan = person("Dan", "f15");
 const everyone = [mina, haru, sora, dan, ...fans];
 
 interface Plan {
-  title: string; city: string; art: string; item: number; shipping: number; fee: number; places: number; minimum: number;
+  title: string; short: string; city: string; art: string; item: number; shipping: number; fee: number; places: number; minimum: number;
 }
 
 async function open(organiser: Person, plan: Plan, joinSeconds: number, shipSeconds: number) {
@@ -65,7 +65,7 @@ async function open(organiser: Person, plan: Plan, joinSeconds: number, shipSeco
   });
   await sql`insert into orders (id, organiser, title, city, art, join_deadline, seeded)
     values (${String(id)}, ${organiser.id}, ${plan.title}, ${plan.city}, ${plan.art}, to_timestamp(${deadline}), true)`;
-  await sql`insert into order_items (order_id, position, name) values (${String(id)}, 0, ${plan.title})`;
+  await sql`insert into order_items (order_id, position, name) values (${String(id)}, 0, ${plan.short})`;
   log(`${organiser.name} opened order ${id}: ${plan.title}`);
   return { id, deadline };
 }
@@ -179,9 +179,9 @@ for (const organiser of [mina, haru, sora, dan]) {
 }
 await listThings();
 
-const album = { city: "Seoul", art: "album", item: 16, shipping: 4, fee: 2 };
-const box = { city: "Osaka", art: "cards", item: 44, shipping: 6, fee: 5 };
-const stick = { city: "Seoul", art: "light", item: 44, shipping: 6, fee: 4 };
+const album = { short: "LUMI album", city: "Seoul", art: "album", item: 16, shipping: 4, fee: 2 };
+const box = { short: "Star Voyage box", city: "Osaka", art: "cards", item: 44, shipping: 6, fee: 5 };
+const stick = { short: "LUMI light stick", city: "Seoul", art: "light", item: 44, shipping: 6, fee: 4 };
 const small = { places: 0, minimum: 0 };
 await Promise.all([
   (async () => {
@@ -198,8 +198,8 @@ await Promise.all([
     await openForReal(sora, { ...stick, item: 34, title: "LUMI light stick", places: 30, minimum: 15 }, 19);
   })(),
   (async () => {
-    await finish(dan, { ...album, ...small, title: "Tidepool, first single" }, 20);
-    await vanish(dan, { ...album, title: "Tidepool, second single", places: 40, minimum: 30 });
+    await finish(dan, { ...album, ...small, short: "Tidepool single", title: "Tidepool, first single" }, 20);
+    await vanish(dan, { ...album, short: "Tidepool single", title: "Tidepool, second single", places: 40, minimum: 30 });
   })(),
 ]);
 if (earlier.length) await sql`update orders set hidden = true where id = any(${earlier}::bigint[])`;
