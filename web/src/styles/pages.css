@@ -77,7 +77,7 @@ table{width:100%;border-collapse:collapse}th{text-align:left;font-weight:600;col
 .profile{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto 1fr;gap:clamp(18px,1.6vw,34px) clamp(20px,2.4vw,52px)}.profile>.portrait{grid-row:1/span 2}.profile .all{grid-column:1/-1}.title{min-width:0}.title h1{overflow-wrap:break-word}
 .mine-page{display:grid;gap:clamp(28px,3vw,60px)}.me-top{display:grid;grid-template-columns:auto minmax(0,1fr) clamp(300px,28vw,620px);gap:clamp(18px,2.4vw,52px);align-items:start}.me-name{align-self:center;min-width:0;max-width:520px}.me-name h2{font-size:clamp(28px,3vw,60px);overflow-wrap:anywhere}.me-name .linkbtn{display:block;width:auto;padding:0;text-align:left}.me-name>.btn{width:100%;margin-top:14px}
 .numbers{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:clamp(12px,1.2vw,24px);margin:0}.numbers div{padding:18px 20px;border:2px solid var(--edge);border-radius:20px}.numbers dt{color:var(--soft)}.numbers dd{margin:4px 0 0;font:800 clamp(30px,2.6vw,56px)/1.05 var(--gabarito),sans-serif}
-.purse{padding:18px 20px;border:2px solid var(--edge);border-radius:20px}.purse>b{display:block;margin:2px 0 0;font:800 clamp(32px,2.6vw,56px)/1.05 var(--gabarito),sans-serif;overflow-wrap:anywhere}.purse .btn{width:100%;margin-top:12px}
+.purse{padding:18px 20px;border:2px solid var(--edge);border-radius:20px}.purse>b{display:block;margin:2px 0 0;font:800 clamp(32px,2.6vw,56px)/1.05 var(--gabarito),sans-serif;overflow-wrap:anywhere}
 .news{margin:16px 0 0;padding:0;list-style:none}.news li{display:flex;flex-wrap:wrap;gap:2px 20px;justify-content:space-between;align-items:center;border-top:1px solid var(--line)}.news a{padding:12px 0}.news .new a{font-weight:700}.news small{color:var(--soft)}#news{scroll-margin-top:90px}
 
 @media(min-width:1700px){.left{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}}
@@ -101,7 +101,19 @@ table{width:100%;border-collapse:collapse}th{text-align:left;font-weight:600;col
  .o.mini-card{border:2px solid var(--edge);border-radius:20px;padding:14px 20px 14px 14px;background:var(--card);grid-template-columns:clamp(64px,5vw,110px) 1fr;gap:18px}.filters .tabs{order:0}.filters .find{order:1}.filters .cur{order:2;font-size:inherit}.page .cur select{height:50px;font-size:17px;border-width:2px;width:auto;padding:0 44px 0 14px}.page .cur::after{top:18px}.page .filters .cur select{width:100%}}
 .seg.two{grid-template-columns:1fr 1fr}
 .item{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:end}@media(max-width:560px){.item{grid-template-columns:minmax(0,1fr)}}
-.purse .cur{width:fit-content}.purse .about{margin-top:4px;color:var(--soft);font-size:17px}.purse .pay-in{display:block;margin:14px 0 6px}
+.holds{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 0;padding:0;list-style:none}.holds li{padding:3px 10px;border-radius:8px;background:var(--band);font-size:15px;font-weight:600}
+.purse .pair{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:10px;margin-top:16px}.purse .pair .btn{min-height:50px;padding:8px;font-size:16px;line-height:1.2}
+.ways-in{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:16px;padding-top:6px;border-top:1px solid var(--line)}.ways-in .textlink{flex:none;min-height:44px;padding:0 0 0 16px;font-size:16px}
+@media(max-width:767px){.sign-out.sign-out{display:none}}
+/* a panel: a small window in the middle, or from the bottom on phones */
+.sheet-top{display:flex;align-items:center;justify-content:space-between;gap:12px;touch-action:none}.sheet-top button{flex:none;display:grid;place-items:center;width:44px;height:44px;padding:0;border:0;border-radius:12px;background:var(--band);color:var(--ink);cursor:pointer}
+.sheet .from,.sheet .gets{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:2px 16px;margin-top:16px}.sheet .from b{font-size:20px}.sheet .gets b{font:800 clamp(30px,2.6vw,48px)/1.1 var(--gabarito),sans-serif;overflow-wrap:anywhere}.sheet .small{margin-top:14px}
+dialog.card.sheet{width:min(440px,calc(100vw - 28px));padding:20px 24px 24px;overscroll-behavior:contain}
+@media(max-width:767px){dialog.card.sheet{width:100%;max-width:none;margin:auto 0 0;padding:14px 20px calc(20px + env(safe-area-inset-bottom));border-width:2px 0 0;border-radius:20px 20px 0 0}}
+@media(max-width:767px) and (prefers-reduced-motion:no-preference){
+ dialog.sheet{transform:translateY(100%);transition:transform .24s cubic-bezier(.2,.8,.2,1),display .24s allow-discrete,overlay .24s allow-discrete}dialog.sheet[open]{transform:none}@starting-style{dialog.sheet[open]{transform:translateY(100%)}}
+ dialog.sheet::backdrop{opacity:0;transition:opacity .24s,display .24s allow-discrete,overlay .24s allow-discrete}dialog.sheet[open]::backdrop{opacity:1}@starting-style{dialog.sheet[open]::backdrop{opacity:0}}
+}
 /* manage: neighbours share one height, so no gap opens beside the box */
 .manage>section{align-self:stretch}#questions~.panel{grid-column:1/-1}.qa>p{margin:10px 0 18px}
 @media(min-width:1001px){#questions~.panel .field{max-width:none}}

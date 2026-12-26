@@ -3,20 +3,31 @@ import { useState } from "react";
 import { api } from "@/client/api";
 import { changeBack } from "@/client/money";
 import { useSession } from "@/client/session";
-import { CurrencySelect } from "@/ui/Currency";
 import { Do, Problem, useDoing } from "@/ui/Do";
 import { Flat } from "@/ui/Flat";
 import { LOOKS } from "@/ui/flat";
-import { MONEY_WORD, RATES, plain, type Currency } from "@/ui/money";
+import { CURRENCIES, MONEY_WORD, RATES, SYMBOLS, arrives, inCurrency, plain, type Currency } from "@/ui/money";
+import { Sheet } from "@/ui/Sheet";
+
+/** A dropdown with the full names of the currencies. */
+const Pick = ({ label, value, onPick, without }: { label: string; value: Currency; onPick: (code: Currency) => void; without?: Currency }) => (
+  <label>{label}<select className="field" value={value} onChange={(e) => onPick(e.target.value as Currency)}>
+    {(Object.entries(CURRENCIES) as [Currency, string][]).filter(([code]) => code !== without).map(([code, name]) => <option key={code} value={code}>{name}</option>)}
+  </select></label>
+);
 
 export function Mine({ name, look, held, receive, faucetUsed }: { name: string; look: string; held: { code: Currency; amount: number }[]; receive: Currency; faucetUsed: boolean }) {
-  const { me, currency, save, signOut } = useSession(), on = useDoing();
+  const { me, currency, setCurrency, save, signOut, say } = useSession(), on = useDoing(), changing = useDoing(), saving = useDoing();
   const [editing, setEditing] = useState(false), [draft, setDraft] = useState({ name, look });
   /** Leaves out crumbs too small to show. */
   const some = (code: Currency, amount: number) => plain(amount / 1e7, code) !== plain(0, code);
   const have = held.filter(({ code, amount }) => some(code, amount)), dollars = held.find(({ code }) => code === "USD")?.amount ?? 0;
   const worth = have.reduce((total, { code, amount }) => total + amount / 1e7 / RATES[code], 0) * RATES[currency];
-  const to = currency === "USD" ? receive : currency; // what the change button changes dollars to
+  const [panel, setPanel] = useState<"change" | "edit" | null>(null), shut = () => setPanel(null);
+  const [to, setTo] = useState<Currency>("EUR"), [payIn, setPayIn] = useState(currency), [receiveIn, setReceiveIn] = useState(receive);
+  const only = !have.length || (have.length === 1 && have[0].code === currency); // the big number says it all
+  const openChange = () => { setTo(currency !== "USD" ? currency : receive !== "USD" ? receive : "EUR"); changing.setError(""); setPanel("change"); };
+  const openEdit = () => { setPayIn(currency); setReceiveIn(receive); saving.setError(""); setPanel("edit"); };
   const list = LOOKS.all, at = Math.max(0, list.indexOf(draft.look));
   const turn = (by: number) => setDraft({ ...draft, look: list[(at + by + list.length) % list.length] });
   const arrow = (d: string) => <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d={d} fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" /></svg>;
@@ -29,20 +40,29 @@ export function Mine({ name, look, held, receive, faucetUsed }: { name: string; 
         <label>Your name<input className="field" maxLength={14} value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} /></label>
         <Do on={on} disabled={!draft.name.trim()} work={async () => { if (await save(draft)) setEditing(false); }}>Save my stand</Do>
       </> : <><h2>{name}</h2><button type="button" className="linkbtn" onClick={() => setEditing(true)}>Change my stand</button>
-        <button type="button" className="linkbtn" onClick={() => signOut()}>Sign out of this device</button></>}</div>
-      <div className="purse"><span>You have</span>{have.length ? have.map(({ code, amount }) => <b key={code}>{plain(amount / 1e7, code)}</b>) : <b>{plain(0, currency)}</b>}
-        {have.some(({ code }) => code !== currency) && <p className="about">About {plain(worth, currency)}{have.length > 1 && " in all"}</p>}
-        <span className="pay-in">Show prices and pay in</span><CurrencySelect label="Show prices and pay in" />
-        <span className="pay-in">Receive money in</span>
-        <CurrencySelect label="Receive money in" value={receive} onPick={(code) => void on.run(() => api("/api/me", "PUT", { receive: code }))} />
-        <p className="small">{receive === "USD" ? "Refunds stay in dollars." : me?.address.startsWith("G")
-          ? "Refunds you collect are changed for you, no fee. Money that comes while you're away arrives in dollars."
-          : "Refunds you collect are changed for you, no fee. When you leave an order, or money comes while you're away, it arrives in dollars."}</p>
-        {to !== "USD" && some("USD", dollars) && <><Do on={on} className="btn quiet" work={(waiting) => changeBack(me!.address, to, BigInt(dollars), { waiting })}>Change {plain(dollars / 1e7, "USD")} to {MONEY_WORD[to]}</Do>
-          <p className="small">{receive === "USD" ? "Refunds arrive in dollars. Change them here, no fee." : "Change them here, no fee."}</p></>}
-        <Do on={on} className="btn quiet" disabled={faucetUsed} work={() => api("/api/faucet", "POST", { currency })}>Add test money</Do>
-        {faucetUsed && <p className="small">You can add test money once a day.</p>}
-        <Problem on={on} /></div>
+        <button type="button" className="linkbtn sign-out" onClick={() => signOut()}>Sign out of this device</button></>}</div>
+      <div className="purse"><span>{only ? "You have" : "You have about"}</span><b>{plain(worth, currency)}</b>
+        {!only && <ul className="holds">{have.map(({ code, amount }) => <li key={code}>{plain(amount / 1e7, code)}</li>)}</ul>}
+        <div className="pair">
+          {some("USD", dollars) && <button type="button" className="btn quiet" aria-haspopup="dialog" onClick={openChange}>Change money</button>}
+          <Do on={on} className="btn quiet" disabled={faucetUsed} work={() => api("/api/faucet", "POST", { currency })}>{faucetUsed ? "Added today" : "Add test money"}</Do>
+        </div>
+        <Problem on={on} />
+        <p className="ways-in"><span>Pay in {SYMBOLS[currency]}, receive in {SYMBOLS[receive]}</span><button type="button" className="textlink" aria-haspopup="dialog" aria-label="Edit currencies" onClick={openEdit}>Edit</button></p></div>
+      <Sheet open={panel === "change"} title="Change money" busy={!!changing.doing} onClose={shut}>
+        <p className="from"><span>From dollars</span><b>{arrives(dollars, "USD")}</b></p>
+        <Pick label="To" value={to} onPick={setTo} without="USD" />
+        <p className="gets" aria-live="polite"><span>You get, no fee</span><b>{arrives(Number(inCurrency(BigInt(dollars), to)), to)}</b></p>
+        <Do on={changing} disabled={!some("USD", dollars)} work={async (waiting) => { await changeBack(me!.address, to, BigInt(dollars), { waiting }); shut(); say(`Changed to ${MONEY_WORD[to]}`); }}>Change {arrives(dollars, "USD")} to {MONEY_WORD[to]}</Do>
+        <Problem on={changing} />
+      </Sheet>
+      <Sheet open={panel === "edit"} title="Currencies" busy={!!saving.doing} onClose={shut}>
+        <Pick label="Pay in" value={payIn} onPick={setPayIn} />
+        <Pick label="Receive in" value={receiveIn} onPick={setReceiveIn} />
+        <p className="small">Money that arrives while you&apos;re away stays in dollars until you change it.</p>
+        <Do on={saving} work={async () => { if (receiveIn !== receive) await api("/api/me", "PUT", { receive: receiveIn }); if (payIn !== currency) setCurrency(payIn); shut(); }}>Save</Do>
+        <Problem on={saving} />
+      </Sheet>
     </section>
   );
 }
