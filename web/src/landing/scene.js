@@ -101,7 +101,7 @@ function stand(id,x,z,o={}){
   const g=new T.Group(), a=geo(id), s=o.s||1;
   const pr=new T.Mesh(a.pl,printMat), bo=new T.Mesh(a.body,bodyMat), sh=new T.Mesh(a.pl,shadowMat);
   bo.position.z=.02; sh.renderOrder=-2; sh.frustumCulled=false; g.add(pr,bo,sh); g.scale.setScalar(s); scene.add(g);
-  const st={g,pr,bo,sh,x,z,s,y:o.y??.17,rx:0,ry:o.ry||0,wob:0,lift:0,show:1,base:o.base!==false,tint:0,flip:o.flip,...o}; stands.push(st); return st;
+  const st={id,g,pr,bo,sh,x,z,s,y:o.y??.17,rx:0,ry:o.ry||0,wob:0,lift:0,show:1,base:o.base!==false,tint:0,flip:o.flip,...o}; stands.push(st); return st;
 }
 
 /* ---------- bases, deposit blocks and their shadows (instanced) ---------- */
@@ -181,6 +181,20 @@ const cardH=n=>document.querySelector(`[data-s="${n}"],[data-k="${n}"]`).offsetH
 const FRONT={1:[-3.6,1.2],3:[-2.15,-1.7],8:[2.15,-1.7],2:[-4.3,-3.4],4:[4.25,-3.4]}, YOU={x:3.8,z:1.3};let youLook='you';
 const rest=[...Array(39).keys()].filter(i=>!FRONT[i]&&!held.some(o=>o.f===i)), GROUP={...FRONT};
 [[9,-14,2.25],[10,-21,2.35]].forEach(([n,z,gap],r)=>{for(let k=0;k<n;k++)GROUP[rest[r*9+k]]=[(k-(n-1)/2)*gap+((k*7)%3-1)*.12,z+((k*5)%3-1)*.35]});
+/* on phones two more rows stand on steps behind those, up to just below the Browse orders button. They only appear on the first screen */
+const copies=[5,12,14,16,11,9,6,0].map((f,i)=>stand('f'+f,0,0,{ry:((i*37)%11-5)*.018,show:0,base:false}));
+const back=[...rest.slice(19,31).map(i=>fans[i]),...copies], ROWS=[[0,15,1,2,13,3,4,14,5,12],[16,6,7,19,8,9,18,10,17,11]].map(r=>r.map(i=>back[i]));
+const tallest=ids=>.17+Math.max(...ids.flatMap(id=>ART.s[id].p.map(p=>(444-p[1])/100)));
+/** `line` turns a height and a depth into a place on the screen. The last row ends 20px below the button. */
+function seatBack(line,end,wide){
+  back.forEach(o=>{o.seat=null});
+  const start=line(tallest(rest.slice(9,19).map(i=>'f'+i)),-21);
+  const step=(row,z,y)=>{const H=tallest(row.map(o=>o.id));let lo=-9,hi=20;for(let i=0;i<24;i++){const m=(lo+hi)/2;if(line(H+m,z)>y)lo=m;else hi=m}return lo};
+  const put=(row,z,up,half)=>{const gap=Math.max(2.3,wide(z)/9.4);row.forEach((o,k)=>{o.seat=[(k-4.5)*gap+half*gap+((k*7)%3-1)*.1,z,up]})};
+  const far=step(ROWS[1],-35,end), near=step(ROWS[0],-28,(start+end)/2);
+  if(far>=0&&near>=0){put(ROWS[0],-28,near,.25);put(ROWS[1],-35,far,-.25)}
+  else{const one=step(ROWS[0],-28,end);if(one>=0)put(ROWS[0],-28,one,.25)}
+}
 /** Backs the camera away until the group and the whole box fit between the Browse orders button and the scroll button. */
 function groupKey(K){
   const pts=[];for(const x of[-2.75,2.75])for(const z of[MZ-1.3,MZ+1.45])pts.push(V(x,0,z),V(x,TOP,z));
@@ -197,7 +211,9 @@ function groupKey(K){
   }
   // 32px above the scroll button, less when a short screen would hide the heads of the back row. The page's own spacing shares what is left
   const heads=(1-q.set(0,4.9,-21).project(eye).y)/2*h, mid=floor-clamp(floor-top-(b-heads),12,32)-(b-a)/2;
-  return K(eye.position.toArray(),t.toArray(),.5-(l+r)/2/w,((a+b)/2-mid)/h);
+  const shift=(a+b)/2-mid;
+  seatBack((y,z)=>(1-q.set(0,y,z).project(eye).y)/2*h-shift,$('browse').getBoundingClientRect().bottom+scrollY+20,z=>2*Math.tan(14*Math.PI/180)*w/h*(D-z));
+  return K(eye.position.toArray(),t.toArray(),.5-(l+r)/2/w,shift/h);
 }
 function layout(){
   w=innerWidth;h=canvas.clientHeight||innerHeight;tall=w/h<1.15;phone=tall&&w<768;const a=w/h;U.uFar.value=tall?1.7:1;
@@ -277,7 +293,8 @@ function frame(s,t,dt){
 
   // the table is cleared, then filled again one person at a time
   const clear=ss(.12,.62,s);
-  fans.forEach((o,k)=>{const d=((k*17)%39)/39,a=1-ss(.1+d*.28,.42+d*.28,s),b=ss(2.25+d*.45,2.5+d*.45,s),v=s<1.2?phone&&!GROUP[k]?0:a:b;[o.x,o.z]=phone&&s<1.2&&GROUP[k]||o.at;o.lift=(1-v)*(1-v)*13;o.show=v>.01?1:0});
+  fans.forEach((o,k)=>{const d=((k*17)%39)/39,a=1-ss(.1+d*.28,.42+d*.28,s),b=ss(2.25+d*.45,2.5+d*.45,s),spot=phone&&s<1.2&&(GROUP[k]||o.seat),v=s<1.2?phone&&!spot?0:a:b;[o.x,o.z]=spot||o.at;o.lift=(1-v)*(1-v)*13+(spot&&spot[2]||0);o.show=v>.01?1:0;o.base=o.sh.visible=!(spot&&spot[2]!==undefined)});
+  copies.forEach((o,k)=>{const d=k/8,v=phone&&s<1.2&&o.seat?1-ss(.1+d*.28,.42+d*.28,s):0;if(o.seat)[o.x,o.z]=o.seat;o.lift=(1-v)*(1-v)*13+(o.seat?o.seat[2]:0);o.show=v>.01?1:0;o.sh.visible=false});
   const want=s>3.03||s<.3?1:0;joinT=calm?want:clamp(joinT+(want?dt/.8:-dt/.8));
   {const k=ss(0,1,joinT);const first=phone&&s<1.5;you.x=lerp(out.x,first?YOU.x:you.sx,k);you.z=lerp(out.z,first?YOU.z:you.sz,k);you.lift=Math.sin(joinT*Math.PI)*2.4}
   for(const o of[album,postage]){const v=ss(.55,.85,s)*(1-ss(1.3,1.6,s));o.lift=(1-v)*9;o.show=v>.01?1:0}
