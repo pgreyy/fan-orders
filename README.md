@@ -164,6 +164,8 @@ If the token refuses a payment to one account, the amount is kept as a credit th
 - An organiser could build a fake record with their own buyer accounts, which raises their cap and lowers their deposit.
 - The contract cannot check that a tracking hash belongs to a real parcel. A false one delays the refund until the attestor rejects it, the fan can open a dispute, or 90 days pass.
 - The guaranteed refund can be below 100%. If nothing is posted, a 70% deposit returns 70% of purchase money plus the locked fees.
+- With backers, an organiser who vanishes can come out ahead by up to 25% of the deposit, and that comes from the backers. Fans are still repaid, up to the minimum refund shown on the order. When the deposit is below 100%, the organiser also keeps the part of the purchase money it does not cover. In a [testnet order](https://stellar.expert/explorer/testnet/tx/0cad35436ba7691147c0e480126ee700e034e87ac32a57c7f37e77ff536260cc) with a full deposit, the organiser put in $18 and received $24 for buying, and the backer lost $6.
+- Before real money is used, the backers' share of the purchase money should be held back until the purchase is proven. A receipt alone is not proof, because it can be faked.
 - An order holds at most 200 fans and 10 backers. Each fan joins once and gets one parcel.
 
 ## What makes this different
