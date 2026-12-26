@@ -140,7 +140,7 @@ export function StartForm({ record, lockDeposit, from, draft }: {
       </div>
       <aside className="preview"><article className="o tall"><div className="pic portrait"><Flat id={from?.art} photo={photos[0]?.url} /></div>
         <h3>{title || "Your order"}</h3><p>{later ? `From ${city || "Seoul"}${opens ? `. Opens ${day(new Date(opens).getTime() / 1000)}` : ""}` : `From ${city || "Seoul"}${spots ? `. ${left(spots)} of ${spots}` : ""}`}</p>
-        {one.purchase > 0 && <div className="price"><b>{show(one.total)}</b><span>At least {show(Math.floor((one.purchase * bps) / 10_000) + one.fee + one.appFee)} back</span></div>}</article></aside>
+        {one.purchase > 0 && <div className="price"><b>{show(one.total)}</b><span>At least {price(usd(Math.floor((one.purchase * bps) / 10_000) + one.fee + one.appFee), "USD")} back</span></div>}</article></aside>
     </div>
   );
 }

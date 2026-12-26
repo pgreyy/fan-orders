@@ -401,11 +401,11 @@ on(document.querySelector('.olist'),'click',e=>{const b=e.target.closest('[data-
 /* the search on the first screen */
 const found=()=>search(data.all,$('q').value).slice(0,3);
 const hits=()=>{$('hits').innerHTML=hitsHtml(found(),currency)};
-const find=(t,i)=>{setTab(t);go('orders');const c=document.querySelector(`.o[data-i="${i}"]`);c.classList.add('found');setTimeout(()=>c.classList.remove('found'),3500)};
+const find=t=>{setTab(t);go('orders')};
 const ask=()=>{const n=$('q').value.trim().slice(0,60);if(n)needStand(()=>data.ask(n[0].toUpperCase()+n.slice(1)))};
 on($('q'),'input',hits);
 on($('hits'),'click',e=>{const b=e.target.closest('.hit');if(!b)return;const {t,id}=b.dataset;if(!t)return ask();if(t==='open')return data.open('/orders/'+id);
-  const i=LIST[t].findIndex(o=>o.id===id);if(i<0)data.open(`/orders?tab=${t}&q=${encodeURIComponent($('q').value)}`);else find(t,i)});
+  const i=LIST[t].findIndex(o=>o.id===id);if(i<0)data.open(`/orders?tab=${t}&q=${encodeURIComponent($('q').value)}`);else find(t)});
 on($('find'),'submit',e=>{e.preventDefault();$('q').blur();$('hits').firstElementChild.click()});
 
 /* ---------- make your stand ---------- */

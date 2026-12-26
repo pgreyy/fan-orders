@@ -40,7 +40,7 @@ export const stand = (o: Listed, label = "") =>
 /** The three cards on the landing page, as HTML for both the server and the scene. */
 export const cardsHtml = (list: Listed[], tab: Tab, currency: Currency) => list.map((o, i) =>
   `<article class="o" data-i="${i}"><h3>${escape(o.title)}</h3><p>${escape(where(o))}</p>` + (tab === "open"
-    ? `<div class="price"><b>${price(o.total!, currency)}</b><span>At least ${price(o.least!, currency)} back</span></div><a class="btn red" href="/orders/${o.id}" data-do="join">${o.left ? "Join" : "See the order"}</a>`
+    ? `<div class="price"><b>${price(o.total!, currency)}</b><span>At least ${price(o.least!, "USD")} back</span></div><a class="btn red" href="/orders/${o.id}" data-do="join">${o.left ? "Join" : "See the order"}</a>`
     : `<div class="price"><b>${fansN(o.wants!)}</b><span>${wantIt(o.wants!)}</span></div><div class="act"><button class="btn ${o.mine ? "on" : "red"}" type="button" data-do="want" aria-pressed="${!!o.mine}">${o.mine ? "On your list" : tab === "soon" ? "I want this" : "I want this too"}</button>${tab === "want" ? `<a class="linkbtn" href="/start?wanted=${o.id}" data-do="run">Run this order</a>` : ""}</div>`)
   + "</article>").join("");
 

@@ -20,12 +20,15 @@ export const viewport: Viewport = { width: "device-width", initialScale: 1, them
 /** Puts the remembered mode on before anything is drawn. */
 const MODE = "try{document.documentElement.dataset.mode=localStorage.getItem('kachee-mode')==='dark'?'dark':'light'}catch{document.documentElement.dataset.mode='light'}";
 
+/** Tells taps and clicks from keys, so the focus ring only shows for people who use a keyboard. The empty touch listener lets iPhones show the pressed style. */
+const TAP = ";(d=>{addEventListener('pointerdown',()=>{d.dataset.tap=''},true);addEventListener('keydown',e=>{if(/^(Tab|Arrow|Escape)/.test(e.key))delete d.dataset.tap},true);addEventListener('touchstart',()=>{},{passive:true})})(document.documentElement)";
+
 export default async function Layout({ children }: { children: ReactNode }) {
   const [person, currency] = await Promise.all([viewer(), getCurrency()]);
   const me = person && { address: person.address, name: person.name, look: person.look };
   return (
     <html lang="en" className={fonts} suppressHydrationWarning>
-      <head><script dangerouslySetInnerHTML={{ __html: MODE }} /></head>
+      <head><script dangerouslySetInnerHTML={{ __html: MODE + TAP }} /></head>
       <body>
         <SessionProvider person={me} chosen={currency}>
           <Header />

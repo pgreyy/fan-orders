@@ -22,7 +22,7 @@ const w = config.windows;
 
 /** Where an order belongs for a fan, and the line that says why. */
 function forFan(o: OrderFacts, fan: FanFacts, now: number, currency: Parameters<typeof price>[1]): [Group, string] {
-  if (fan.parcel === Parcel.Refunded || fan.parcel === Parcel.Lapsed) return ["done", `You got ${price(usd(fan.refunded), currency)} back`];
+  if (fan.parcel === Parcel.Refunded || fan.parcel === Parcel.Lapsed) return ["done", `You got ${price(usd(fan.refunded), "USD")} back${currency === "USD" ? "" : `, about ${price(usd(fan.refunded), currency)}`}`];
   if (fan.parcel === Parcel.Completed) return ["done", "It arrived"];
   if (fan.parcel === Parcel.Posted) return ["needs", "Posted. Did it arrive?"];
   if (fan.parcel === Parcel.Disputed) return ["way", "We're looking into it"];
