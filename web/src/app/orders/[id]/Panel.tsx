@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { upload } from "@vercel/blob/client";
 import { Say, api, proveItsMe, uploadPhoto } from "@/client/api";
 import { act } from "@/client/account";
@@ -28,6 +28,13 @@ export function Panel({ id, title, items, facts: o, organiser, voice, part, parc
   const free = o.items.map((item, i) => item.max - o.sold[i]);
   const [counts, setCounts] = useState<number[]>(() => part?.quantities ?? o.items.map((_, i) => (i === Math.max(0, free.findIndex((n) => n > 0)) ? 1 : 0)));
   const form = useRef<HTMLDialogElement>(null), report = useRef<HTMLDialogElement>(null);
+  const bar = useRef<HTMLDivElement>(null);
+  /** On a phone the buttons stay at the bottom of the screen, so the page ends exactly that much higher. */
+  useEffect(() => {
+    const root = document.documentElement.style, size = new ResizeObserver(() => root.setProperty("--bar", `${bar.current?.offsetHeight ?? 0}px`));
+    size.observe(bar.current!);
+    return () => { size.disconnect(); root.removeProperty("--bar"); };
+  }, []);
   const [name, setName] = useState(""), [address, setAddress] = useState("");
   const [reason, setReason] = useState(""), [file, setFile] = useState<File | null>(null);
 
@@ -150,7 +157,7 @@ export function Panel({ id, title, items, facts: o, organiser, voice, part, parc
         </dl>
         {(o.status === Status.Open || (o.status === Status.Active && o.unsettled > 0)) &&
           <p className="back">At least {show(least(o, counts))} back if {voice.they} {voice.vanishes}</p>}
-        <div className={joining ? "next slim" : "next"}><b className="bar-price">{show(q.total)}</b>{next()}<Problem on={on} /></div>
+        <div ref={bar} className={joining ? "next slim" : "next"}><b className="bar-price">{show(q.total)}</b>{next()}<Problem on={on} /></div>
         <Share path={`/orders/${id}`} title={title} className="linkbtn" />
       </div>
 
