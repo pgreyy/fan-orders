@@ -17,7 +17,7 @@ a.linkbtn{display:flex;align-items:center;justify-content:center}
 @media(max-aspect-ratio:23/20){.still .hold{flex-direction:column-reverse;justify-content:flex-start;padding-top:80px}.still .hero .hold{flex-direction:column}.still .stills .flat{width:22vw;max-width:130px}.still .o>.flat{display:none}}
 
 /* ---------- shared by every page below the landing page ---------- */
-:root{--mark:#0E1B4A;--mark-bar:#fff;--boxline:#5B8FD0;--boxfill:rgba(120,175,240,.16);--bad:#B3211C}[data-mode=dark]{--mark:#fff;--mark-bar:#1D1F24;--boxline:#C9CDD5;--boxfill:rgba(255,255,255,.07);--bad:#FF8A80}
+:root{--mark:#0E1B4A;--boxline:#5B8FD0;--boxfill:rgba(120,175,240,.16);--bad:#B3211C}[data-mode=dark]{--mark:#fff;--boxline:#C4D2F7;--boxfill:rgba(255,255,255,.07);--bad:#FF8A80}
 .page{display:flex;flex-direction:column;min-height:100svh;padding-top:68px;overflow-x:clip}
 .wide{padding:clamp(26px,3vw,56px) max(clamp(18px,5vw,96px),var(--side)) var(--end)}.wide:last-child{flex:1 0 auto}
 .page h1{font-size:clamp(34px,3.8vw,68px)}.page h2{font-size:clamp(24px,1.9vw,34px)}

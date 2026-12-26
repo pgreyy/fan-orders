@@ -34,7 +34,7 @@ export async function sharePicture({ title, lines, art: ids, photo: own }: { tit
   return new ImageResponse(
     <div style={{ width: "100%", height: "100%", display: "flex", background: SKY, color: INK, padding: 64, fontFamily: "Gabarito", alignItems: "center", gap: 40 }}>
       <div style={{ display: "flex", flexDirection: "column", flex: 1, height: "100%", justifyContent: "space-between" }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 18, fontSize: 48, fontWeight: 800 }}><Logo size={72} square={INK} bar="#fff" />Kachee</div>
+        <div style={{ display: "flex" }}><Logo height={52} ink={INK} /></div>
         <div style={{ display: "flex", fontSize: title.length > 34 ? 64 : 78, lineHeight: 1.05, fontWeight: 800 }}>{title}</div>
         <div style={{ display: "flex", gap: 40, fontSize: 42, fontWeight: 600 }}>{lines.map((line) => <span key={line}>{line}</span>)}</div>
       </div>

@@ -45,7 +45,7 @@ uniform vec2 uL; uniform vec3 uSky; uniform float uFar; uniform float uDark; uni
 // night: one warm pool of light in the middle of every scene, which stand 70 apart
 float spot(vec2 p){p.x-=floor(p.x/70.+.5)*70.;p=(p-vec2(0.,1.2))/vec2(9.,6.5);return exp(-dot(p,p));}
 float grain(){return (fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453)-.5)/255.;} // keeps slow dark fades from showing steps
-vec3 grey(vec3 c){return vec3(dot(c,vec3(.3,.59,.11)));}
+vec3 navy(vec3 c){return dot(c,vec3(.3,.59,.11))*vec3(.6,.72,1.);}
 float pane(vec2 p){ // sunlight through a window, thrown across the table
   if(uDark>.5)return mix(.7,1.,spot(p));
   p-=uL*9.; p.x-=p.y*.22; vec2 c=vec2(mod(p.x+12.,24.)-12., mod(p.y+13.,30.)-15.);
@@ -58,11 +58,11 @@ const glass={transparent:true,premultipliedAlpha:true,depthWrite:false};
 /* ---------- table ---------- */
 const table=new T.Mesh(new T.PlaneGeometry(640,200).rotateX(-Math.PI/2),mat(
 `varying vec3 w;void main(){w=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}`,
-`varying vec3 w;void main(){float g=pane(w.xz);vec3 c=mix(uShade,uLit,g);if(uDark>.5)c+=vec3(.27,.205,.13)*spot(w.xz)+grain();gl_FragColor=vec4(mix(c,uSky,fogAt(w)),1.);}`));
+`varying vec3 w;void main(){float g=pane(w.xz);vec3 c=mix(uShade,uLit,g);if(uDark>.5)c+=vec3(.21,.19,.14)*spot(w.xz)+grain();gl_FragColor=vec4(mix(c,uSky,fogAt(w)),1.);}`));
 table.position.x=40; scene.add(table);
-/* night only: the hall behind, from the horizon up to near black. uHor is the height of the horizon on the screen */
+/* night only: the hall behind, from the horizon up to a deeper navy. uHor is the height of the horizon on the screen */
 const hall=new T.Mesh(new T.PlaneGeometry(2,2),mat(`varying float y;void main(){y=position.y;gl_Position=vec4(position.xy,1.,1.);}`,
-`uniform float uHor;varying float y;void main(){gl_FragColor=vec4(mix(uSky,vec3(.047,.051,.059),smoothstep(0.,1.,(y-uHor)/max(1.-uHor,.25)))+grain(),1.);}`,{uHor:{value:0}},{depthTest:false,depthWrite:false}));
+`uniform float uHor;varying float y;void main(){gl_FragColor=vec4(mix(uSky,vec3(.0235,.051,.141),smoothstep(0.,1.,(y-uHor)/max(1.-uHor,.25)))+grain(),1.);}`,{uHor:{value:0}},{depthTest:false,depthWrite:false}));
 hall.renderOrder=-10;hall.frustumCulled=false;hall.visible=false;scene.add(hall);
 
 /* ---------- textures ---------- */
@@ -88,7 +88,7 @@ const bodyMat=mat(
  float glare=(smoothstep(.0,.05,b)*smoothstep(.62,.57,b)*.30+smoothstep(.74,.79,b)*smoothstep(.98,.93,b)*.20)*step(0.,o.z);
  float up=clamp(o.y*.5+.5,0.,1.);
  vec3 edge=mix(vec3(.36,.66,.90),vec3(1.),smoothstep(.35,.95,up+f*.25));
- edge=mix(edge,mix(vec3(.5,.52,.55),vec3(.84,.85,.87),up),uDark);
+ edge=mix(edge,mix(vec3(.42,.52,.78),vec3(.77,.83,.97),up),uDark);
  float a=mix(.9,mix(.09,.05,uDark)+glare*mix(1.,.62,uDark)+f*.25,face);vec3 c=mix(edge,vec3(1.),face);
  a*=1.-fogAt(w)*.6;gl_FragColor=vec4(c*a,a);}`,{},{...glass});
 const shadowMat=mat(
@@ -120,12 +120,12 @@ const blockFS=`uniform sampler2D map;uniform float uBox;varying vec4 t;varying v
  vec2 e=min(u,1.-u);float rim=uBox*(1.-smoothstep(.0,.07,min(e.x,e.y)));
  vec3 c=mix(t.rgb*vec3(1.,.93,.82),mix(t.rgb,vec3(1.),.34),up);c=mix(c,vec3(1.),max(rim*.75,(1.-uBox)*pow(1.-abs(dot(n,v)),3.)*.7));
  if(uBox>.5&&n.z>.5&&t.a>.95){vec4 l=texture2D(map,u);c=mix(c,l.rgb/max(l.a,.01),l.a);}
- float a=mix(t.a,t.a*.8,up);c=mix(c,grey(c)*.72,uDark*(1.-smoothstep(.1,.4,t.r-t.b)));c=mix(c,uSky,fogAt(w)*.8);gl_FragColor=vec4(c*a,a);}`;
+ float a=mix(t.a,t.a*.8,up);c=mix(c,navy(c)*.85,uDark*(1.-smoothstep(.1,.4,t.r-t.b)));c=mix(c,uSky,fogAt(w)*.8);gl_FragColor=vec4(c*a,a);}`;
 const softVS=`attribute vec4 tint;attribute vec4 box;varying vec4 t;varying vec2 q;varying vec3 b;varying vec3 w;uniform vec2 uL;void main(){t=tint;
  vec3 p=vec3(instanceMatrix[3]);float grow=.12+p.y*.12;q=position.xz*2.*(box.xy*.5+grow);b=vec3(box.xy*.5,grow);
  vec2 g=p.xz+uL*(p.y+box.z*.5)+q+vec2(0.);w=vec3(g.x,.008,g.y);gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}`;
 const softFS=`varying vec4 t;varying vec2 q;varying vec3 b;varying vec3 w;void main(){vec2 d=abs(q)-b.xy+.12;float s=length(max(d,0.))+min(max(d.x,d.y),0.)-.12;
- float a=(1.-smoothstep(-b.z,b.z,s))*mix(.3,.62,pane(w.xz))*box_a;vec3 k=mix(t.rgb,grey(t.rgb)*.3,uDark*(1.-smoothstep(.1,.4,t.r-t.b)));gl_FragColor=vec4(k*a*mix(1.,.55,uDark),a*mix(1.,.35,uDark));}`.replace('box_a','step(.01,t.a)*(1.-fogAt(w))');
+ float a=(1.-smoothstep(-b.z,b.z,s))*mix(.3,.62,pane(w.xz))*box_a;vec3 k=mix(t.rgb,navy(t.rgb)*.3,uDark*(1.-smoothstep(.1,.4,t.r-t.b)));gl_FragColor=vec4(k*a*mix(1.,.55,uDark),a*mix(1.,.35,uDark));}`.replace('box_a','step(.01,t.a)*(1.-fogAt(w))');
 function batch(geom,n,box,soft){
   geom=geom.clone(); const tint=new T.InstancedBufferAttribute(new Float32Array(n*4),4); geom.setAttribute('tint',tint);
   const m=new T.InstancedMesh(geom,mat(blockVS,blockFS,{map:{value:label},uBox:{value:box}},{transparent:true,premultipliedAlpha:true}),n);
@@ -162,7 +162,7 @@ const blocks=batch(box,40,1,[1,1,1]), slabs=batch(box,26,1,[1,1,1]);
 /* the clear box that locks the deposit in, and its padlock */
 const vault=new T.Mesh(box,mat(`varying vec2 u;varying vec3 n;varying vec3 w;void main(){u=uv;n=normal;w=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}`,
 `uniform float uA;varying vec2 u;varying vec3 n;varying vec3 w;void main(){vec2 s=abs(n.y)>.5?vec2(5.3,2.56):abs(n.x)>.5?vec2(2.56,.74):vec2(5.3,.74);vec2 e=min(u,1.-u)*s;float r=1.-smoothstep(.0,.07,min(e.x,e.y));
- float g=mod(u.x*s.x+u.y*s.y*.6+cameraPosition.x*.05,2.2);float a=(.10+r*.8+(smoothstep(0.,.05,g)*smoothstep(.45,.4,g))*.14)*uA;gl_FragColor=vec4(mix(mix(vec3(.75,.9,1.),vec3(1.),r),vec3(.84,.85,.87),uDark)*a,a);}`,{uA:{value:1}},{...glass,side:T.DoubleSide}));
+ float g=mod(u.x*s.x+u.y*s.y*.6+cameraPosition.x*.05,2.2);float a=(.10+r*.8+(smoothstep(0.,.05,g)*smoothstep(.45,.4,g))*.14)*uA;gl_FragColor=vec4(mix(mix(vec3(.75,.9,1.),vec3(1.),r),vec3(.77,.83,.97),uDark)*a,a);}`,{uA:{value:1}},{...glass,side:T.DoubleSide}));
 vault.scale.set(5.3,TOP,2.56);vault.position.set(MX,0,MZ);vault.renderOrder=1;scene.add(vault);
 const padlock=stand('lock',MX,MZ+1.42,{s:.27,y:.02,base:false});
 const RED=new T.Color('#D9302A'), plinth=batch(slab,1,0,[1.74,.94,.16]);

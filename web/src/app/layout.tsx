@@ -12,6 +12,10 @@ export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000"),
   title: { default: "Kachee: order from Korea and Japan, together", template: "%s | Kachee" },
   description,
+  icons: { icon: [
+    { url: "/icon.svg", type: "image/svg+xml", media: "(prefers-color-scheme: light)" },
+    { url: "/icon-dark.svg", type: "image/svg+xml", media: "(prefers-color-scheme: dark)" },
+  ], apple: "/apple-icon.png" },
   openGraph: { siteName: "Kachee", type: "website", locale: "en", description },
   twitter: { card: "summary_large_image" },
 };
@@ -20,7 +24,7 @@ export const viewport: Viewport = { width: "device-width", initialScale: 1, view
 /** Puts the remembered mode on before anything is drawn. */
 const MODE = "try{document.documentElement.dataset.mode=localStorage.getItem('kachee-mode')==='dark'?'dark':'light'}catch{document.documentElement.dataset.mode='light'}"
   // The browser's own bar: a first meta tag wins over the light one below it.
-  + ";(d=>{if(d.documentElement.dataset.mode==='dark'){const m=d.createElement('meta');m.name='theme-color';m.id='bar';m.content='#1D1F24';d.head.prepend(m)}})(document)";
+  + ";(d=>{if(d.documentElement.dataset.mode==='dark'){const m=d.createElement('meta');m.name='theme-color';m.id='bar';m.content='#13214D';d.head.prepend(m)}})(document)";
 
 /** Tells taps and clicks from keys, so the focus ring only shows for people who use a keyboard. The empty touch listener lets iPhones show the pressed style. */
 const TAP = ";(d=>{addEventListener('pointerdown',()=>{d.dataset.tap=''},true);addEventListener('keydown',e=>{if(/^(Tab|Arrow|Escape)/.test(e.key))delete d.dataset.tap},true);addEventListener('touchstart',()=>{},{passive:true})})(document.documentElement)";

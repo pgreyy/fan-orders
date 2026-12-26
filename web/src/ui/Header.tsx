@@ -14,7 +14,7 @@ function useMode() {
     const mode = night ? "light" : "dark";
     document.documentElement.dataset.mode = mode;
     document.getElementById("bar")?.remove();
-    if (mode === "dark") document.head.prepend(Object.assign(document.createElement("meta"), { id: "bar", name: "theme-color", content: "#1D1F24" }));
+    if (mode === "dark") document.head.prepend(Object.assign(document.createElement("meta"), { id: "bar", name: "theme-color", content: "#13214D" }));
     try { localStorage.setItem("kachee-mode", mode); } catch { /* Private windows may refuse. */ }
     setNight(!night);
     dispatchEvent(new Event("kachee-mode"));
@@ -79,7 +79,7 @@ export function Header() {
   const { me, news } = useSession();
   return (
     <header>
-      {home ? <a className="logo" href="#top"><Logo />Kachee</a> : <Link className="logo" href="/"><Logo />Kachee</Link>}
+      {home ? <a className="logo" href="#top"><Logo /></a> : <Link className="logo" href="/"><Logo /></Link>}
       <nav className="nav" aria-label="Main"><Links /></nav>
       <div className="side">
       <ModeButton {...mode} />
