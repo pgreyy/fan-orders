@@ -3,7 +3,6 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { api } from "@/client/api";
 import { goBack, useSession, type Stand } from "@/client/session";
-import type { Currency } from "@/ui/money";
 import type { Listed, Lists, Tab } from "./cards";
 
 /** Starts the 3D table in the browser and takes it down again. The words are already in the page. */
@@ -22,7 +21,6 @@ export function Stage({ lists, all }: { lists: Lists; all: Listed[] }) {
       const end = mount(document.body, {
         lists: copy, all: everything, person: s().me, currency: s().currency, passkeys: s().passkeys,
         open: (path: string) => router.push(path),
-        setCurrency: (code: Currency) => s().setCurrency(code),
         signUp: (stand: Stand) => s().signUp(stand).then(back),
         signIn: () => s().signIn().then(back),
         save: (stand: Stand) => s().save(stand),

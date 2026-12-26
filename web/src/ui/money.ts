@@ -5,6 +5,7 @@ export const CURRENCIES = {
   PHP: "Philippine pesos", BRL: "Brazilian reais",
 } as const;
 export type Currency = keyof typeof CURRENCIES;
+export const SYMBOLS: Record<Currency, string> = { USD: "$", NGN: "₦", EUR: "€", GBP: "£", PHP: "₱", BRL: "R$" };
 export const RATES: Record<Currency, number> = config.rates;
 /** The word after "Change to". */
 export const MONEY_WORD: Record<Currency, string> = {

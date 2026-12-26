@@ -51,7 +51,7 @@ export function listed(row: Record<string, any>, facts: OrderFacts): Listed {
 }
 
 export async function openOrders(query = "", most = 24, withArt = false): Promise<{ list: Listed[]; more: boolean }> {
-  const enough = Math.max(most, 24); // sorted by how full they are before the list is cut
+  const enough = Math.max(most, withArt ? 60 : 24); // sorted by how full they are before the list is cut
   const rows = await sql`
     select o.*, i.name as short from orders o
     left join order_items i on i.order_id = o.id and i.position = 0
@@ -67,6 +67,8 @@ export async function openOrders(query = "", most = 24, withArt = false): Promis
   // Closing on the same day: the fullest first.
   const closes = new Map(rows.map((row) => [String(row.id), day(facts.get(String(row.id))?.deadline ?? 0)]));
   list.sort((a, b) => (closes.get(a.id) === closes.get(b.id) ? a.left! - b.left! : 0));
+  // The home page has three places, so full orders only fill the ones left over.
+  if (withArt) list.sort((a, b) => Number(!a.left) - Number(!b.left));
   return { list: list.slice(0, most), more: rows.length > most };
 }
 

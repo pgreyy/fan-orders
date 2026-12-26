@@ -2,9 +2,9 @@ import Link from "next/link";
 import { cardsHtml, hitsHtml } from "@/landing/cards";
 import { Stage } from "@/landing/Stage";
 import { getCurrency, landing, viewer } from "@/server/queries";
+import { CurrencySelect } from "@/ui/Currency";
 import { Flat } from "@/ui/Flat";
 import { Footer } from "@/ui/Footer";
-import { CURRENCIES } from "@/ui/money";
 
 /** Look, question, answer. */
 const ASKS = [
@@ -67,7 +67,7 @@ export default async function Home() {
 </div></div></section>
 
 <section className="step" id="orders"><div className="hold"><div className="card ord" data-s="10">
-<div className="ohead"><h2 id="oh">Orders you can join today</h2><fieldset className="seg tabs" aria-label="Which orders"><label><input type="radio" name="tab" value="open" defaultChecked /><span>Open now</span></label><label><input type="radio" name="tab" value="soon" /><span>Coming up</span></label><label><input type="radio" name="tab" value="want" /><span>Wanted</span></label></fieldset><label className="cur"><select id="cur" aria-label="Show prices in" defaultValue={currency}>{Object.entries(CURRENCIES).map(([code, name]) => <option key={code} value={code}>{name}</option>)}</select></label></div>
+<div className="ohead"><h2 id="oh">Orders you can join today</h2><fieldset className="seg tabs" aria-label="Which orders"><label><input type="radio" name="tab" value="open" defaultChecked /><span>Open now</span></label><label><input type="radio" name="tab" value="soon" /><span>Coming up</span></label><label><input type="radio" name="tab" value="want" /><span>Wanted</span></label></fieldset><CurrencySelect id="cur" /></div>
 <div className="olist" dangerouslySetInnerHTML={{ __html: cardsHtml(lists.open, "open", currency) }} />
 </div></div></section>
 

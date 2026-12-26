@@ -383,7 +383,6 @@ on($('q'),'input',hits);
 on($('hits'),'click',e=>{const b=e.target.closest('.hit');if(!b)return;const {t,id}=b.dataset;if(!t)return ask();if(t==='open')return data.open('/orders/'+id);
   const i=LIST[t].findIndex(o=>o.id===id);if(i<0)data.open(`/orders?tab=${t}&q=${encodeURIComponent($('q').value)}`);else find(t,i)});
 on($('find'),'submit',e=>{e.preventDefault();$('q').blur();$('hits').firstElementChild.click()});
-on($('cur'),'change',()=>data.setCurrency($('cur').value));
 
 /* ---------- make your stand ---------- */
 const setLook=i=>{const L=LOOKS[group];look=(i+L.length)%L.length;view.setLook(L[look]);$('count').textContent=`Look ${look+1} of ${L.length}`};
@@ -410,7 +409,7 @@ on(small,'change',seat);seat();stop.push(()=>talk.prepend(ans));
 $('hint').dragged=false;
 try{Object.assign(view,table())}catch(e){console.warn('No 3D on this device',e);canvas.remove();Object.assign(view,pictures())}
 on(window,'kachee-mode',()=>{night=document.documentElement.dataset.mode==='dark'?1:0;view.dress()});
-$('cur').value=currency;hits();
+hits();
 if(person){wear(person);made(true)}else{setLook(0);setName($('name').value);made(false)}
 label();setTab('open');tabT=1;
 if(location.hash)go(location.hash.slice(1),true);
@@ -420,7 +419,7 @@ const end=()=>{dead=true;stop.reverse().forEach(f=>{try{f()}catch(e){console.war
 /** New facts from outside: the account was restored, the currency changed, or taps were loaded. */
 end.update=next=>{
   if('person'in next&&next.person?.address!==person?.address){person=next.person;if(person){wear(person);made(true)}else made(false);label();refit()}
-  if(next.currency&&next.currency!==currency){currency=next.currency;$('cur').value=currency}
+  if(next.currency&&next.currency!==currency)currency=next.currency;
   if(next.mine)for(const k of['soon','want'])LIST[k].forEach(o=>{o.mine=next.mine.has(k+o.id)});
   cards();hits()};
 return end;

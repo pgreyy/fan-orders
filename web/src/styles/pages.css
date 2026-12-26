@@ -168,3 +168,11 @@ footer{background:#0E1B4A;color:#fff;overflow:hidden}.foot-top{display:flex;flex
 .foot-line{height:24px;padding:0 clamp(18px,5vw,96px);background:var(--page);color:var(--ink);font-size:12px;font-weight:600;line-height:24px;white-space:nowrap}
 @media(max-width:760px){.foot-top{display:block}.page .foot-run h2,.foot-run h2{font-size:clamp(28px,8.7vw,34px)}.foot-run p{margin:14px 0 20px}.foot-run .btn{display:flex}.foot-links{grid-template-columns:repeat(2,minmax(0,1fr));gap:0 20px;margin-top:28px}.foot-links h3{display:none}.foot-links div:first-child{grid-row:1/span 2}.foot-links a{padding:10px 0}.foot-name{margin-top:28px}}
 @media(min-width:2200px){.foot-links a{font-size:21px}.foot-links h3{font-size:18px}}
+
+/* ---------- the currency picker on phones: the symbol and the arrow ---------- */
+.sym{display:none}
+@media(max-width:767px){
+ .cur.cur{position:relative;flex:none;width:72px}.cur.cur.cur.cur select{width:72px;height:44px;padding:0;font-size:16px;color:transparent}.cur option{color:var(--ink);background:var(--card)}
+ .cur .sym{display:flex;align-items:center;position:absolute;inset:0 auto 0 14px;font:700 18px var(--figtree),sans-serif;color:var(--ink);pointer-events:none}.cur.cur.cur.cur::after{right:14px;top:15px}
+ .filters.filters{grid-template-columns:minmax(0,1fr) auto}.filters .tabs{grid-column:1/-1;width:100%}.filters .find{grid-column:1;grid-row:2}.filters .cur{grid-column:2;grid-row:2}
+}
