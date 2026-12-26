@@ -157,6 +157,7 @@ If the token refuses a payment to one account, the amount is kept as a credit th
 - The website shows contract data. Photos, updates, questions, names and delivery addresses live in its database, and addresses are encrypted there.
 - A passkey is tied to this site's address and to the device or password manager that keeps it. Kachee has no way to recover a lost one.
 - Privy holds the keys for Google accounts. Someone who loses their Google account, or whose Google account is taken over, loses control of that Kachee account too.
+- Google login tokens are kept in the browser's storage, where a script running on the page could read them. Before real money is used, turn on Privy's HttpOnly cookies for the site's own domain, and make the server read the login from that cookie.
 - An organiser could build a fake record with their own buyer accounts, which raises their cap and lowers their deposit.
 - The contract cannot check that a tracking hash belongs to a real parcel. A false one delays the refund until the attestor rejects it, the fan can open a dispute, or 90 days pass.
 - The guaranteed refund can be below 100%. If nothing is posted, an 80% deposit returns 80% of purchase money plus the locked fees.

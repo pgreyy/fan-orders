@@ -10,7 +10,7 @@ import { CurrencySelect } from "@/ui/Currency";
 import { Do, Problem, refreshOrder, useDoing } from "@/ui/Do";
 import { Parcel, Status, cancelCost, depositBack, depositNeeded, lapsed, places, usd, wholeRefunds, type FanFacts, type OrderFacts } from "@/ui/facts";
 import { Flat } from "@/ui/Flat";
-import { RATES, price, round } from "@/ui/money";
+import { RATES, dollarsNote, payDollars, price, round, usesDollars, type Purse } from "@/ui/money";
 import { PhotoField, type Photo } from "@/ui/PhotoField";
 import { Share } from "@/ui/Share";
 import { When } from "@/ui/When";
@@ -24,8 +24,8 @@ const STATE = ["Waiting", "Posted", "Reported", "Arrived", "Refunded", "Postage 
 const bytes = (hex: string) => new Uint8Array(hex.match(/../g)!.map((pair) => parseInt(pair, 16)));
 const groups = <T,>(list: T[], size: number) => Array.from({ length: Math.ceil(list.length / size) }, (_, i) => list.slice(i * size, (i + 1) * size));
 
-export function Manage({ id, title, facts: o, rows, questions, joined, serverNow, children }: {
-  id: string; title: string; facts: OrderFacts; rows: Row[]; questions: Post[]; joined: string; serverNow: number; children: ReactNode;
+export function Manage({ id, title, facts: o, rows, questions, joined, purse, serverNow, children }: {
+  id: string; title: string; facts: OrderFacts; rows: Row[]; questions: Post[]; joined: string; purse: Purse | null; serverNow: number; children: ReactNode;
 }) {
   const { me, currency } = useSession(), on = useDoing(), w = config.windows, order_id = BigInt(id);
   const now = useNow(serverNow);
@@ -57,7 +57,8 @@ export function Manage({ id, title, facts: o, rows, questions, joined, serverNow
   const toPost = waiting.filter(({ fan }) => fan.postageReleased);
   const owing = waiting.filter(({ fan }) => fan.postageRequestedAt && !fan.postagePaid);
   const gone = owing.filter(({ fan }) => lapsed(fan, now, w.pay_postage));
-  const deposit = depositNeeded(o.purchase, o.depositBps);
+  const deposit = depositNeeded(o.purchase, o.depositBps), owed = deposit - o.organiserDeposit - o.backerDeposit;
+  const inDollars = usesDollars(purse, owed, currency);
 
   const units = (text: string) => Math.min(o.maxPostage, Math.round((Number(text.replace(",", ".")) / RATES[currency]) * 1e7));
   const askPostage = async (waitingFor: () => void) => {
@@ -88,7 +89,8 @@ export function Manage({ id, title, facts: o, rows, questions, joined, serverNow
       const until = o.deadline + w.lock_deposit;
       if (o.units < o.minimum || now >= until) return <p className="lead">{o.units < o.minimum ? "Too few fans joined." : "The time for that has passed."} Everyone can get their whole payment back.</p>;
       return <><p className="lead">Lock the deposit before <When at={until} />. Then {joined} is yours to buy with.</p><CurrencySelect />
-        <Do on={on} money work={async (waitingFor) => { await pay("deposit", me!.address, id, deposit - o.organiserDeposit - o.backerDeposit, currency, {}, { waiting: waitingFor }); await refreshOrder(id); }}>Lock {round(usd(deposit), currency)}</Do></>;
+        <Do on={on} money={!inDollars} work={async (waitingFor) => { await pay("deposit", me!.address, id, owed, inDollars ? "USD" : currency, {}, { waiting: waitingFor }); await refreshOrder(id); }}>{inDollars ? payDollars(owed) : `Lock ${round(usd(deposit), currency)}`}</Do>
+        {inDollars && <p className="small">{dollarsNote(currency)}</p>}</>;
     }
     if (!o.unsettled) return <><p className="lead">Every parcel is settled.</p><Do on={on} money work={send("close_order")}>Finish and get {show(depositBack(o))} back</Do>
       {show(depositBack(o)) !== show(o.organiserDeposit) && depositBack(o) < o.organiserDeposit && <p className="small">You put in {show(o.organiserDeposit)}. The rest went to fans who got their money back.</p>}</>;

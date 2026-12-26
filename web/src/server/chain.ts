@@ -4,6 +4,7 @@ import { revalidateTag, unstable_cache } from "next/cache";
 import { cache } from "react";
 import config from "../config/testnet.json";
 import type { FanFacts, OrderFacts, RecordFacts } from "../ui/facts";
+import type { Currency, Purse } from "../ui/money";
 
 const server = new rpc.Server(config.rpcUrl);
 
@@ -123,3 +124,9 @@ export const balanceOf = cache(async (address: string, currency: keyof typeof co
   const result = await retry(() => server.simulateTransaction(tx));
   return rpc.Api.isSimulationSuccess(result) ? Number(scValToNative(result.result!.retval)) : 0;
 });
+
+/** What they can pay with: the picked currency, and dollars. */
+export async function purseOf(address: string, code: Currency): Promise<Purse> {
+  const [own, dollars] = await Promise.all([balanceOf(address, code), balanceOf(address, "USD")]);
+  return { code, own, dollars };
+}

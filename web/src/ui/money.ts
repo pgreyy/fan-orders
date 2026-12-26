@@ -56,3 +56,11 @@ export function guessCurrency(languages: string): Currency {
   }
   return "USD";
 }
+
+/** What someone holds in the picked currency and in dollars, in ten-millionths. */
+export interface Purse { code: Currency; own: number; dollars: number }
+/** True when the picked currency can't cover a price in dollars but their dollars can. */
+export const usesDollars = (purse: Purse | null, dollars: number, code: Currency) =>
+  !!purse && code !== "USD" && purse.code === code && purse.own < Math.ceil(dollars * RATES[code] - 0.001) && purse.dollars >= dollars;
+export const dollarsNote = (code: Currency) => `You don't have enough ${MONEY_WORD[code]}, so this uses your dollars.`;
+export const payDollars = (dollars: number) => `Pay ${price(dollars / 1e7, "USD")} from your dollars`;

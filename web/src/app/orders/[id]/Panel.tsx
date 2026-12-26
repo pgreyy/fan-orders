@@ -13,7 +13,7 @@ import { Do, Problem, refreshOrder, useDoing } from "@/ui/Do";
 import {
   Parcel, Status, depositRefund, lapsed, lateRefunds, least, paidIn, placesLeft, quote, shippingOwed, usd, wholeRefund, wholeRefunds, type FanFacts, type OrderFacts,
 } from "@/ui/facts";
-import { price } from "@/ui/money";
+import { dollarsNote, payDollars, price, usesDollars, type Purse } from "@/ui/money";
 import { Share } from "@/ui/Share";
 import { When } from "@/ui/When";
 import { useNow } from "@/ui/useNow";
@@ -21,10 +21,10 @@ import { moment } from "@/ui/when";
 
 interface Props {
   id: string; title: string; items: string[]; facts: OrderFacts; organiser: { address: string; name: string }; voice: Voice;
-  part: FanFacts | null; fans: FanFacts[]; parcel: { carrier: string; number: string } | null; waiting: string | null; serverNow: number;
+  part: FanFacts | null; fans: FanFacts[]; purse: Purse | null; parcel: { carrier: string; number: string } | null; waiting: string | null; serverNow: number;
 }
 
-export function Panel({ id, title, items, facts: o, organiser, voice, part, fans, parcel, waiting, serverNow }: Props) {
+export function Panel({ id, title, items, facts: o, organiser, voice, part, fans, purse, parcel, waiting, serverNow }: Props) {
   const { me, currency } = useSession(), on = useDoing();
   const now = useNow(serverNow);
   const free = o.items.map((item, i) => item.max - o.sold[i]);
@@ -42,6 +42,7 @@ export function Panel({ id, title, items, facts: o, organiser, voice, part, fans
 
   const w = config.windows, order_id = BigInt(id);
   const q = quote(o, counts), show = (units: number) => price(usd(units), currency);
+  const inDollars = usesDollars(purse, q.total, currency), note = <p className="small">{dollarsNote(currency)}</p>;
   const own = me?.address === organiser.address;
   const full = placesLeft(o) === 0, closed = now >= o.deadline;
   const missed = o.status === Status.Open && closed && (o.units < o.minimum || now >= o.deadline + w.lock_deposit);
@@ -67,7 +68,7 @@ export function Panel({ id, title, items, facts: o, organiser, voice, part, fans
   };
   const join = async (waitingFor: () => void) => {
     await api(`/api/orders/${id}/address`, "POST", { name, address });
-    await pay("join", me!.address, id, q.total, currency, { quantities: counts }, { waiting: waitingFor });
+    await pay("join", me!.address, id, q.total, inDollars ? "USD" : currency, { quantities: counts }, { waiting: waitingFor });
     form.current?.close();
     await refreshOrder(id);
   };
@@ -109,8 +110,8 @@ export function Panel({ id, title, items, facts: o, organiser, voice, part, fans
       if (full) return <button type="button" className="btn red" disabled>Full</button>;
       if (!me) return <><a className="btn red" href="/#start" onClick={() => sessionStorage.setItem("kachee-back", `/orders/${id}`)}>Sign up to join</a>
         <p className="small">Test version: play money, and waits of minutes instead of days.</p></>;
-      return <><button type="button" className="btn red" disabled={!q.units} onClick={() => form.current?.showModal()}>Join for {show(q.total)}</button>
-        <p className="small">Test version: play money, and waits of minutes instead of days.</p></>;
+      return <><button type="button" className="btn red" disabled={!q.units} onClick={() => form.current?.showModal()}>{inDollars ? payDollars(q.total) : `Join for ${show(q.total)}`}</button>
+        {inDollars ? note : <p className="small">Test version: play money, and waits of minutes instead of days.</p>}</>;
     }
     if (o.status === Status.Open) {
       return <><p className="good">You&apos;re in</p>
@@ -137,12 +138,14 @@ export function Panel({ id, title, items, facts: o, organiser, voice, part, fans
     }
     if (part.parcel === Parcel.Completed) return <p className="good">Your parcel arrived</p>;
     // Waiting for the parcel.
+    const postageInDollars = usesDollars(purse, part.postage, currency);
     const vote = o.extension.shipBy > 0 && !o.extension.granted && !part.approvedExtension;
     return <>
       {part.postageRequestedAt > 0 && !part.postagePaid
         ? lapsed(part, now, w.pay_postage)
           ? <p>The time for that has passed.</p>
-          : <><Do on={on} money work={async (waitingFor) => { await pay("postage", mine!, id, part.postage, currency, {}, { waiting: waitingFor }); await refreshOrder(id); }}>Pay {show(part.postage)} postage</Do>
+          : <><Do on={on} money={!postageInDollars} work={async (waitingFor) => { await pay("postage", mine!, id, part.postage, postageInDollars ? "USD" : currency, {}, { waiting: waitingFor }); await refreshOrder(id); }}>{postageInDollars ? payDollars(part.postage) : `Pay ${show(part.postage)} postage`}</Do>
+            {postageInDollars && note}
             <p>Pay before <When at={part.postageRequestedAt + w.pay_postage} /></p></>
         : <p className="good">You&apos;re in</p>}
       {vote && <><p>{organiser.name} asks for more time, until <When at={o.extension.shipBy} />.</p>
@@ -184,7 +187,8 @@ export function Panel({ id, title, items, facts: o, organiser, voice, part, fans
         <p>Use a made-up address. This is a test.</p>
         <label>Name<input className="field" maxLength={80} value={name} onChange={(e) => setName(e.target.value)} autoComplete="off" /></label>
         <label>Address<textarea className="field" rows={3} maxLength={400} value={address} onChange={(e) => setAddress(e.target.value)} autoComplete="off" /></label>
-        <Do on={on} money disabled={!name.trim() || address.trim().length < 5} work={join}>Join for {show(q.total)}</Do>
+        <Do on={on} money={!inDollars} disabled={!name.trim() || address.trim().length < 5} work={join}>{inDollars ? payDollars(q.total) : `Join for ${show(q.total)}`}</Do>
+        {inDollars && note}
         <Problem on={on} />
         <button type="button" className="linkbtn" onClick={() => form.current?.close()}>Not now</button>
       </dialog>
@@ -193,6 +197,7 @@ export function Panel({ id, title, items, facts: o, organiser, voice, part, fans
         <label>What happened?<textarea className="field" rows={3} maxLength={1000} value={reason} onChange={(e) => setReason(e.target.value)} /></label>
         <label>Photo or video<input className="field" type="file" accept="image/jpeg,image/png,image/webp,image/heic,video/mp4,video/quicktime,video/webm" onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></label>
         {part && <p>The lowest you could get back is {show(shippingOwed(o, part))}, if we decide the parcel was fine. If we agree with you, you get at least {show(depositRefund(o, part))}.</p>}
+        {part && <p>If nobody decides in time, you get {part.deliveredAt ? `${show(shippingOwed(o, part))} back, because it was marked as delivered` : `at least ${show(depositRefund(o, part))} back, unless it gets marked as delivered first`}.</p>}
         {part && less(depositRefund(o, part))}
         <Do on={on} disabled={!reason.trim()} work={sendReport}>Send the report</Do>
         <Problem on={on} />

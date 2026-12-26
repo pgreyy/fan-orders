@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { purseOf } from "@/server/chain";
 import { loadOrder, posts } from "@/server/order";
 import { getCurrency, viewer } from "@/server/queries";
 import { signedIn } from "@/server/session";
@@ -35,7 +36,7 @@ export default async function OrderPage({ params }: Params) {
   // The readable number is only for this fan, so it needs the fingerprint and not just the hint.
   const [parcel] = part && proven === me?.address
     ? await sql`select carrier, number from parcels where order_id = ${order.id} and person = ${proven}` : [];
-  const now = Math.floor(Date.now() / 1000);
+  const now = Math.floor(Date.now() / 1000), purse = me ? await purseOf(me.address, currency) : null;
   const waiting = order.fans.find((fan) => fan.parcel === 0 && !(fan.postageRequestedAt && !fan.postagePaid))?.address ?? null;
   const [first, ...more] = order.photos, joined = places(facts) - placesLeft(facts);
   return (
@@ -79,7 +80,7 @@ export default async function OrderPage({ params }: Params) {
           </section>
           <p className="fine-link"><a href={CONTRACT_LINK} target="_blank" rel="noopener">See it on Stellar</a></p>
         </div>
-        <Panel id={order.id} title={order.title} items={order.items} facts={facts} organiser={organiser} voice={voice} part={part} fans={order.fans}
+        <Panel id={order.id} title={order.title} items={order.items} facts={facts} organiser={organiser} voice={voice} part={part} fans={order.fans} purse={purse}
           parcel={parcel ? { carrier: parcel.carrier, number: parcel.number } : null} waiting={waiting} serverNow={now} />
       </div>
       <Footer />
