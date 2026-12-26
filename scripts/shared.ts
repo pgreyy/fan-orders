@@ -8,6 +8,22 @@ export const CONFIG_FILE = "web/src/config/testnet.json";
 export const ENV_FILE = "web/.env.local";
 export const ONE = 10_000_000n;
 
+/**
+ * Sample rates, units of the currency per dollar. Won and yen: European Central Bank reference rates of 24 December 2026.
+ * The others are from 25 December 2026.
+ */
+export const CURRENCIES = {
+  NGN: { name: "Nigerian naira", rate: 1396.5 },
+  EUR: { name: "Euro", rate: 0.94 },
+  GBP: { name: "British pound", rate: 0.785 },
+  PHP: { name: "Philippine peso", rate: 64.1 },
+  BRL: { name: "Brazilian real", rate: 5.66 },
+  KRW: { name: "Korean won", rate: 1334.75 },
+  JPY: { name: "Japanese yen", rate: 161.95 },
+};
+/** Dollars the exchange can pay out before it has to be topped up. */
+export const FLOAT_USD = 10_000_000n;
+
 const started = Date.now();
 export const log = (text: string) =>
   console.log(`[${String(Math.round((Date.now() - started) / 1000)).padStart(4)}s] ${text}`);

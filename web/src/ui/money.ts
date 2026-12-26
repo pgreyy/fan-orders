@@ -2,26 +2,33 @@ import config from "../config/testnet.json";
 
 export const CURRENCIES = {
   USD: "US dollars", NGN: "Nigerian naira", EUR: "Euros", GBP: "British pounds",
-  PHP: "Philippine pesos", BRL: "Brazilian reais",
+  PHP: "Philippine pesos", BRL: "Brazilian reais", KRW: "Korean won", JPY: "Japanese yen",
 } as const;
 export type Currency = keyof typeof CURRENCIES;
-export const SYMBOLS: Record<Currency, string> = { USD: "$", NGN: "₦", EUR: "€", GBP: "£", PHP: "₱", BRL: "R$" };
+export const SYMBOLS: Record<Currency, string> = { USD: "$", NGN: "₦", EUR: "€", GBP: "£", PHP: "₱", BRL: "R$", KRW: "₩", JPY: "¥" };
 export const RATES: Record<Currency, number> = config.rates;
 /** The word after "Change to". */
 export const MONEY_WORD: Record<Currency, string> = {
-  USD: "dollars", NGN: "naira", EUR: "euros", GBP: "pounds", PHP: "pesos", BRL: "reais",
+  USD: "dollars", NGN: "naira", EUR: "euros", GBP: "pounds", PHP: "pesos", BRL: "reais", KRW: "won", JPY: "yen",
 };
 export const isCurrency = (code: unknown): code is Currency => typeof code === "string" && code in CURRENCIES;
 
+/** Won and yen have no smaller unit. */
+const WHOLE = new Set<Currency>(["KRW", "JPY"]);
 const format = (amount: number, code: Currency) => new Intl.NumberFormat("en", {
   style: "currency", currency: code, currencyDisplay: "narrowSymbol",
-  maximumFractionDigits: code === "NGN" || code === "PHP" ? 0 : 2,
+  maximumFractionDigits: WHOLE.has(code) || code === "NGN" || code === "PHP" ? 0 : 2,
 }).format(amount);
 
 /** Dollars shown in the chosen currency. */
 export const price = (dollars: number, code: Currency) => format(dollars * RATES[code], code);
 /** An amount that already is in that currency. */
 export const plain = format;
+/** An amount on the chain, in ten-millionths, down to the last digit. Won and yen are whole: rounded up when paying, down when getting. */
+export const exact = (amount: bigint, code: Currency, paying = true) => new Intl.NumberFormat("en", {
+  style: "currency", currency: code, currencyDisplay: "narrowSymbol", maximumFractionDigits: WHOLE.has(code) ? 0 : 7,
+  minimumFractionDigits: !WHOLE.has(code) && amount % 10_000_000n ? 2 : 0,
+}).format(WHOLE.has(code) ? Math[paying ? "ceil" : "floor"](Number(amount) / 1e7) : Number(amount) / 1e7);
 /** Whole dollars without cents: "$640". */
 export const round = (dollars: number, code: Currency) => {
   const text = price(dollars, code);
@@ -30,7 +37,7 @@ export const round = (dollars: number, code: Currency) => {
 
 const EURO = new Set("AT BE HR CY EE FI FR DE GR IE IT LV LT LU MT NL PT SK SI ES BG".split(" "));
 const BY_LANGUAGE: Record<string, Currency> = {
-  yo: "NGN", ig: "NGN", ha: "NGN", tl: "PHP", fil: "PHP", ceb: "PHP",
+  yo: "NGN", ig: "NGN", ha: "NGN", ko: "KRW", ja: "JPY", tl: "PHP", fil: "PHP", ceb: "PHP",
   de: "EUR", fr: "EUR", it: "EUR", nl: "EUR", fi: "EUR", el: "EUR", ga: "EUR", sk: "EUR", sl: "EUR",
 };
 /** A first guess from the browser's languages, for example "en-NG,en;q=0.9". */
@@ -42,6 +49,8 @@ export function guessCurrency(languages: string): Currency {
     if (region === "GB") return "GBP";
     if (region === "PH") return "PHP";
     if (region === "BR") return "BRL";
+    if (region === "KR") return "KRW";
+    if (region === "JP") return "JPY";
     if (region && EURO.has(region)) return "EUR";
     if (!region && BY_LANGUAGE[language.toLowerCase()]) return BY_LANGUAGE[language.toLowerCase()];
   }

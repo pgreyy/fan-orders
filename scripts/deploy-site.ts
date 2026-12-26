@@ -11,28 +11,16 @@ import { Address, Keypair, Networks, nativeToScVal } from "@stellar/stellar-sdk"
 import {
   ControlKey, Network, constructorArgs, controlConstructorArgs, exchangeConstructorArgs, uploadWasm,
 } from "../client/src/index.js";
-import { CONFIG_FILE, ONE, deployContract, fund, log, mint, readEnv, writeEnv } from "./shared.js";
+import { CONFIG_FILE, CURRENCIES, FLOAT_USD, ONE, deployContract, fund, log, mint, readEnv, writeEnv } from "./shared.js";
 
 const RPC_URL = "https://soroban-testnet.stellar.org";
 const CHANNELS_URL = "https://channels.openzeppelin.com/testnet";
-
-/** Sample rates from 25 December 2026: units of the currency per dollar. */
-const CURRENCIES = {
-  NGN: { name: "Nigerian naira", rate: 1396.5 },
-  EUR: { name: "Euro", rate: 0.94 },
-  GBP: { name: "British pound", rate: 0.785 },
-  PHP: { name: "Philippine peso", rate: 64.1 },
-  BRL: { name: "Brazilian real", rate: 5.66 },
-};
 
 /** Seconds. Short, so a whole order can be tried in one sitting. */
 const WINDOWS = {
   lock_deposit: 900, pay_postage: 1800, delivered_complete: 900, dispute_from: 900,
   undelivered_refund: 3600, resolve: 900, default_grace: 60, max_extension: 3600,
 };
-
-/** Dollars the exchange can pay out before it has to be topped up. */
-const FLOAT_USD = 10_000_000n;
 
 const net = new Network(RPC_URL, Networks.TESTNET);
 const operator = Keypair.random();
