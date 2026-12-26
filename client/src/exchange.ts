@@ -12,7 +12,7 @@ const NO_CONTRACT = "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD2KM";
 /** Rates are units of a currency per dollar, times 10^7. */
 export const RATE_SCALE = 10_000_000n;
 
-type Name = "quote_in" | "set_rate" | "join_with" | "postage_with" | "deposit_with" | "change_back";
+type Name = "quote_in" | "set_rate" | "join_with" | "postage_with" | "deposit_with" | "change_back" | "leave_with";
 export type ExchangeArgs<K extends Name> = Parameters<ExchangeBindings[K]>[0];
 
 const bindingsFor = (contractId: string) =>

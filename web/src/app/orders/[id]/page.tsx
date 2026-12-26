@@ -16,6 +16,7 @@ import { NotLocked, TheBox } from "@/ui/TheBox";
 import { When } from "@/ui/When";
 import { Panel } from "./Panel";
 import { AskQuestion } from "./AskQuestion";
+import { Backers } from "./Backers";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -43,7 +44,7 @@ export default async function OrderPage({ params }: Params) {
   const [first, ...more] = order.photos, joined = places(facts) - placesLeft(facts);
   return (
     <main className="page">
-      <Panel id={order.id} title={order.title} items={order.items} facts={facts} organiser={organiser} voice={voice} part={part} fans={order.fans} purse={purse}
+      <Panel id={order.id} title={order.title} items={order.items} facts={facts} organiser={organiser} voice={voice} part={part} fans={order.fans} backers={order.backers} purse={purse}
           parcel={parcel ? { carrier: parcel.carrier, number: parcel.number } : null} waiting={waiting} serverNow={now}
         receive={me?.receive ?? "USD"} saved={saved} proven={!!me && proven === me.address}>
           <section className="head">
@@ -66,6 +67,7 @@ export default async function OrderPage({ params }: Params) {
           {facts.status === Status.Open && !facts.organiserDeposit && !facts.backerDeposit ? <NotLocked name={organiser.name} voice={voice} />
             : <TheBox facts={facts} name={organiser.name} voice={voice} currency={currency} />}
           <Steps facts={facts} now={now} bare />
+          <Backers facts={facts} backers={order.backers} name={organiser.name} currency={currency} now={now} />
           <section className="panel" id="updates"><h2>Updates</h2>
             {updates.length ? updates.map((post) => (
               <article className="post" key={post.id}><Flat id={organiser.look} /><div className="say"><p>{post.body}</p>

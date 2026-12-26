@@ -4,7 +4,7 @@ use soroban_sdk::{contracterror, contracttype, Address, BytesN, Vec};
 #[contracttype]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Windows {
-    /// Time the organiser has to lock the deposit after the join deadline.
+    /// Shortest time an order can give for locking the deposit after the join deadline.
     pub lock_deposit: u64,
     /// Time a fan has to pay home postage after it is requested.
     pub pay_postage: u64,
@@ -72,6 +72,8 @@ pub struct Terms {
     pub items: Vec<Item>,
     pub min_units: u32,
     pub join_deadline: u64,
+    /// Time to lock the deposit after the join deadline, in seconds.
+    pub lock_deposit: u64,
     pub ship_by: u64,
     pub fee_per_unit: i128,
     pub max_postage: i128,
@@ -201,6 +203,8 @@ pub struct Fan {
 pub struct Backer {
     pub address: Address,
     pub amount: i128,
+    /// What came back when the order ended, with earnings. Zero until then.
+    pub paid: i128,
 }
 
 #[contracttype]
@@ -240,7 +244,7 @@ pub struct Tracking {
 #[derive(Clone)]
 pub enum DataKey {
     Config,
-    OrderCount,
+    LastOrder,
     Order(u64),
     Fans(u64),
     Fan(u64, Address),
@@ -274,7 +278,7 @@ pub enum Error {
     TooLate = 16,
     MinimumNotMet = 17,
     BadAmount = 18,
-    BackersOverHalf = 19,
+    BackersOverLimit = 19,
     TooManyBackers = 20,
     BadBatch = 21,
     ParcelNotWaiting = 22,

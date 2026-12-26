@@ -5,7 +5,7 @@
 Group orders for fans, with a deposit from the organiser. Live at [kachee.greyy.cc](https://kachee.greyy.cc).
 
 - Fans in many countries order K-pop albums, light sticks or sealed Japanese card boxes together, from any shop in Korea or Japan.
-- The organiser locks a deposit before touching the fans' money: 80%, then 70% after 10 completed orders and 60% after 20.
+- The organiser locks a deposit before touching the fans' money: 100% of the order, then 85% after 10 completed orders and 70% after 20.
 - If the organiser disappears, the fans who are still waiting are paid from that deposit.
 - Every order shows the least a fan gets back, before they join.
 - Fans sign up with Google, or with a fingerprint, face or screen lock, and pay in their own test currency.
@@ -20,7 +20,7 @@ Group orders for fans, with a deposit from the organiser. Live at [kachee.greyy.
 | Fingerprint, face or screen lock accounts | Each person gets a smart account controlled by a passkey, made with the [Smart Account Kit](https://github.com/stellar/smart-account-kit). There is no seed phrase. |
 | Google accounts | People who log in with Google get a normal Stellar account. [Privy](https://www.privy.io) holds its key, and only the person's own login can sign with it. The site checks Privy's login token on its server and shows the exact amount before money moves. |
 | Sponsored fees | The site sends signed calls through [OpenZeppelin Channels](https://docs.openzeppelin.com/relayer/guides/stellar-channels-guide), which pays the network fee, so nobody needs XLM. The relay route only accepts new passkey accounts and calls to the two Kachee contracts, signed by a contract account or by a Google user's account that the site made. |
-| [exchange](contracts/exchange) contract | Swaps test naira, euros, pounds, pesos, reais, won or yen for test dollars and joins the order in the same transaction, with one fingerprint, face or screen lock check, or one confirm step for Google accounts. Refunds arrive in test dollars. The site can change them to another currency in a second transaction right after. |
+| [exchange](contracts/exchange) contract | Swaps test naira, euros, pounds, pesos, reais, won or yen for test dollars and joins the order in the same transaction, with one fingerprint, face or screen lock check, or one confirm step for Google accounts. It also leaves an order and changes the refund in one transaction. Other refunds arrive in test dollars, and the site can change them in a second transaction right after. |
 | [control-account](contracts/control-account) contracts | Hold post-quantum ML-DSA-65 keys for the attestor and the resolver. |
 
 The contract addresses the site uses are in [web/src/config/testnet.json](web/src/config/testnet.json).
@@ -29,10 +29,10 @@ The contract addresses the site uses are in [web/src/config/testnet.json](web/sr
 
 "Purchase money" means item prices plus group shipping.
 
-1. The organiser opens an order with up to 8 items, a minimum number of units, a join deadline and a ship-by date. The join deadline is at most 60 days after opening, and the ship-by date at most 180 days after the join deadline.
+1. The organiser opens an order with up to 8 items, a minimum number of units, a join deadline and a ship-by date. The organiser also sets how long the deposit may take after the join deadline: between 3 and 60 days. The join deadline is at most 60 days after opening, and the ship-by date at most 180 days after the join deadline.
 2. Fans join and pay purchase money and fees into the contract. Until the join deadline they can leave with a full refund.
 3. If the minimum is missed at the deadline, anyone can trigger full refunds.
-4. If the minimum is met, the organiser has 3 days to lock the deposit. Backers may fund up to half of it. If it is not locked in time, anyone can trigger full refunds.
+4. If the minimum is met, the deposit has to be complete within the time the order set. Backers may fund up to a quarter of it. If it is not complete in time, anyone can trigger full refunds.
 5. Once the deposit is complete, the purchase money goes to the organiser. All fees stay locked.
 6. When the box arrives, the organiser records a hash of the box photo and the attestor confirms the box. Only then can the organiser ask fans for home postage.
 7. The organiser posts the parcels and submits a tracking hash for each one.
@@ -41,7 +41,9 @@ The contract addresses the site uses are in [web/src/config/testnet.json](web/sr
 
 ## The rules
 
-**Deposit.** 80% of purchase money. It drops to 70% after 10 completed orders and 60% after 20, and never goes lower.
+**Deposit.** 100% of purchase money for the first 10 orders. It drops to 85% after 10 completed orders and 70% after 20, and never goes lower.
+
+**Backers.** Once joining has closed, up to 10 backers can put money into a deposit. Together they cover at most 25% of it, and each puts in at least 5% or all that is missing. They cannot take it out early. If the deposit is not complete in time or the order is cancelled, they get all of it back. When the order ends they are paid before the organiser, and the contract keeps what each one got. If the organiser vanishes, fans are paid first, so backers can lose everything they put in.
 
 **Order cap.** The cap is twice the organiser's largest completed order, never below 500 USDC and never above 5,000 USDC. It covers the purchase money of all the organiser's orders together, except orders that are closed or refunded.
 
@@ -55,7 +57,7 @@ The contract addresses the site uses are in [web/src/config/testnet.json](web/sr
 
 **Organiser ID.** An organiser needs a valid ID flag to open an order. The contract stores the flag's expiry time and no personal data.
 
-**Guaranteed refund.** `guaranteed_refund_bps` returns the live share of purchase money that waiting fans would get back. With an 80% deposit it starts at 80% and rises as parcels complete.
+**Guaranteed refund.** `guaranteed_refund_bps` returns the live share of purchase money that waiting fans would get back. With a 100% deposit it stays at 100%. With a smaller one it starts at that percentage and rises as parcels complete. Home postage that was already released to the organiser is not part of it.
 
 **Unused group shipping.** The organiser can return it before the first parcel is posted or settled. Fans share it by what they paid for shipping.
 
@@ -81,7 +83,7 @@ The contract addresses the site uses are in [web/src/config/testnet.json](web/sr
 |---|---|---|
 | Organiser fee | Set per unit, at most 15% of purchase money | When that fan's parcel completes |
 | App fee | 2% of purchase money | When that fan's parcel completes |
-| Backer earnings | 40% of the organiser fee x the share of the deposit they funded | When the order closes |
+| Backer earnings | 60% of the organiser fee x the share of the deposit they funded | When the order closes |
 
 Backer earnings come out of the organiser fee. Fans do not pay extra for them.
 
@@ -122,9 +124,9 @@ npm run seed:site
 npm run dev:web
 ```
 
-`deploy:site` puts a new set of contracts on testnet. `seed:site` creates the database tables, the test accounts and the starting orders, and takes about 25 minutes because it waits for a real posting date to pass. The site needs a Postgres database, a private Vercel Blob store and a free Channels key. [web/.env.example](web/.env.example) lists the variables, which go in `web/.env.local`.
+`deploy:site` puts a new set of contracts on testnet. `npm run deploy:site -- --keep` replaces only the order and exchange contracts and keeps the test currencies and keys, so balances stay. Order numbers go on from the next thousand, so an old link cannot open a new order. `seed:site` creates the database tables, the test accounts and the starting orders, and takes about 25 minutes because it waits for a real posting date to pass. The site needs a Postgres database, a private Vercel Blob store and a free Channels key. [web/.env.example](web/.env.example) lists the variables, which go in `web/.env.local`.
 
-The demo and the website each have their own contracts, with windows of seconds and minutes instead of days. They are set at deployment and cannot be changed later. On the website an organiser can ask for 15, 30 or 60 more minutes. That is a short test window: the real design is up to 30 days. `get_config` shows them and sets `demo_windows` to true.
+The demo and the website each have their own contracts, with windows of seconds and minutes instead of days. They are set at deployment and cannot be changed later. On the website the shortest time to lock a deposit is 15 minutes, and an organiser can pick up to 60 days. There, an organiser can also ask for 15, 30 or 60 more minutes to post. That is a short test window: the real design is up to 30 days. `get_config` shows them and sets `demo_windows` to true.
 
 The contract tests run with `cargo test`, and `npm run typecheck` checks the client.
 
@@ -158,9 +160,10 @@ If the token refuses a payment to one account, the amount is kept as a credit th
 - A passkey is tied to this site's address and to the device or password manager that keeps it. Kachee has no way to recover a lost one.
 - Privy holds the keys for Google accounts. Someone who loses their Google account, or whose Google account is taken over, loses control of that Kachee account too.
 - Google login tokens are kept in the browser's storage, where a script running on the page could read them. Before real money is used, turn on Privy's HttpOnly cookies for the site's own domain, and make the server read the login from that cookie.
+- An order that takes a long time for its deposit also makes fans wait that long for a refund if the deposit never comes. The order page shows the date.
 - An organiser could build a fake record with their own buyer accounts, which raises their cap and lowers their deposit.
 - The contract cannot check that a tracking hash belongs to a real parcel. A false one delays the refund until the attestor rejects it, the fan can open a dispute, or 90 days pass.
-- The guaranteed refund can be below 100%. If nothing is posted, an 80% deposit returns 80% of purchase money plus the locked fees.
+- The guaranteed refund can be below 100%. If nothing is posted, a 70% deposit returns 70% of purchase money plus the locked fees.
 - An order holds at most 200 fans and 10 backers. Each fan joins once and gets one parcel.
 
 ## What makes this different

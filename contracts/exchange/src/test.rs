@@ -39,6 +39,7 @@ fn setup() -> Setup {
             Address::generate(&env),
             vec![&env, usd.clone()],
             Windows::standard(),
+            1u64,
         ),
     );
     let exchange = env.register(
@@ -59,6 +60,7 @@ fn setup() -> Setup {
             items: vec![&env, Item { price: 16 * ONE, group_shipping: 4 * ONE, max_quantity: 10 }],
             min_units: 1,
             join_deadline: T0 + 86_400,
+            lock_deposit: 3 * 86_400,
             ship_by: T0 + 30 * 86_400,
             fee_per_unit: 2 * ONE,
             max_postage: 5 * ONE,
@@ -115,4 +117,34 @@ fn unlisted_token_is_refused() {
     let result = s.exchange.try_join_with(&s.fan, &s.other, &FAN_NAIRA, &1, &vec![&s.env, 1]);
     assert_eq!(result, Err(Ok(Error::TokenNotListed)));
     assert_eq!(TokenClient::new(&s.env, &s.other).balance(&s.fan), FAN_NAIRA);
+}
+
+#[test]
+fn leave_and_change_in_one_call() {
+    let s = setup();
+    let cost = 312_816_000_000;
+    StellarAssetClient::new(&s.env, &s.usd.address).mint(&s.fan, &(7 * ONE));
+    s.exchange.join_with(&s.fan, &s.naira.address, &cost, &1, &vec![&s.env, 1]);
+    let inside = s.balances();
+    // A rate that moved: still in the order, nothing changed hands.
+    let result = s.exchange.try_leave_with(&s.fan, &s.naira.address, &(cost + 1), &1);
+    assert_eq!(result, Err(Ok(Error::RateMoved)));
+    assert_eq!(s.balances(), inside);
+    assert_eq!(s.orders.get_order(&1).units, 1);
+
+    // Only the refund is changed. Dollars the fan already had stay dollars.
+    assert_eq!(s.exchange.leave_with(&s.fan, &s.naira.address, &cost, &1), cost);
+    assert_eq!(s.balances(), (FAN_NAIRA, 7 * ONE, FLOAT, FLOAT, 0));
+    assert_eq!(s.orders.get_order(&1).units, 0);
+    assert!(s.exchange.try_leave_with(&s.fan, &s.naira.address, &1, &1).is_err());
+}
+
+#[test]
+fn leave_and_change_needs_the_fan() {
+    let s = setup();
+    s.exchange.join_with(&s.fan, &s.naira.address, &312_816_000_000, &1, &vec![&s.env, 1]);
+    let inside = s.balances();
+    s.env.set_auths(&[]);
+    assert!(s.exchange.try_leave_with(&s.fan, &s.naira.address, &1, &1).is_err());
+    assert_eq!(s.balances(), inside);
 }

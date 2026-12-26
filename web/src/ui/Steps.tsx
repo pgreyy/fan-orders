@@ -1,14 +1,13 @@
-import config from "../config/testnet.json";
-import { Status, type OrderFacts } from "./facts";
+import { Status, vanished, type OrderFacts } from "./facts";
 import { When } from "./When";
 
 const STEPS = ["Joining", "Deposit locked", "Bought", "Box arrived", "Posting"];
 
 export function progress(o: OrderFacts, now: number): { step: number; end?: string; bad?: boolean; until?: number } {
-  if (o.status === Status.Defaulted) return { step: 5, end: "Paid from the deposit", bad: true };
+  if (vanished(o)) return { step: 5, end: "Paid from the deposit", bad: true };
   if (o.status === Status.Refunding || o.status === Status.Refunded) return { step: 5, end: "Refunded in full", bad: true };
   if (o.status === Status.Closed || (o.status === Status.Active && !o.unsettled)) return { step: 5, end: "Everyone has theirs" };
-  if (o.status === Status.Open) return now < o.deadline ? { step: 0, until: o.deadline } : { step: 1, until: o.deadline + config.windows.lock_deposit };
+  if (o.status === Status.Open) return now < o.deadline ? { step: 0, until: o.deadline } : { step: 1, until: o.lockUntil };
   return { step: o.tracked || o.boxConfirmed ? 4 : o.receipt ? 3 : 2, until: o.shipBy };
 }
 

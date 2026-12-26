@@ -1,4 +1,4 @@
-import { usd, type OrderFacts, Status } from "./facts";
+import { usd, vanished, type OrderFacts, Status } from "./facts";
 import { round, type Currency } from "./money";
 import type { Voice } from "../server/order";
 
@@ -23,6 +23,8 @@ export function TheBox({ facts, name, voice, currency }: { facts: OrderFacts; na
   const locked = inside > 0;
   const words = facts.status === Status.Open && !locked
     ? `${name} hasn't locked ${voice.their} deposit yet. Until ${voice.they} ${voice.they === "they" ? "do" : "does"}, ${voice.they} ${voice.gets} nothing and you can be refunded in full.`
+    : vanished(facts) && facts.status === Status.Closed ? `${name} vanished, so the deposit paid the fans.`
+    : facts.status === Status.Open && inside < need ? `When all ${round(usd(need), currency)} is in, ${name} gets the money to buy with.`
     : facts.status === Status.Closed ? `The parcels arrived, so ${name} has the deposit back.`
     : facts.status === Status.Refunded || facts.status === Status.Refunding ? "Everyone gets their whole payment back."
     : !locked ? "The deposit went to the fans." : "";
@@ -51,7 +53,7 @@ export function TheBox({ facts, name, voice, currency }: { facts: OrderFacts; na
           <circle cx="0" cy="13" r="6" fill="#0E1B4A" /><rect x="-2.500" y="14" width="5" height="13" rx="2" fill="#0E1B4A" />
         </g>
       </svg>
-      {locked && <p className="locked"><b>{round(usd(inside), currency)}</b> locked</p>}
+      {locked && <p className="locked"><b>{round(usd(inside), currency)}</b> {facts.status === Status.Open ? `of ${round(usd(need), currency)} ` : ""}locked</p>}
       {words && <p>{words}</p>}
     </section>
   );

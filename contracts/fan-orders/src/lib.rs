@@ -26,6 +26,8 @@ const RECORD_MIN_PARCELS: u32 = 5;
 const RECORD_MIN_PURCHASE: i128 = 50 * USDC;
 const DAY: u64 = 86_400;
 const MAX_JOIN_TIME: u64 = 60 * DAY;
+/// Longest time an order can give its organiser and backers to lock the deposit.
+const MAX_LOCK_TIME: u64 = 60 * DAY;
 const MAX_SHIP_TIME: u64 = 180 * DAY;
 const MAX_ITEMS: u32 = 8;
 const MAX_FANS: u32 = 200;
@@ -34,7 +36,10 @@ const MAX_BATCH: u32 = 20;
 const POSTAGE_BATCH: u32 = 10;
 const MAX_ORGANISER_FEE_BPS: i128 = 1_500;
 const APP_FEE_BPS: i128 = 200;
-const BACKER_FEE_BPS: i128 = 4_000;
+/// Backers share 60% of the organiser's fee, scaled by the part of the deposit they cover.
+const BACKER_FEE_BPS: i128 = 6_000;
+/// Backers together cover at most 25% of a deposit.
+const MAX_BACKING_BPS: i128 = 2_500;
 /// A backer must put in at least 5% of the deposit, or all that is left.
 const MIN_BACKING_BPS: i128 = 500;
 
@@ -50,8 +55,13 @@ impl FanOrders {
         app_wallet: Address,
         tokens: Vec<Address>,
         windows: Windows,
+        first_order: u64,
     ) -> Result<(), Error> {
-        if tokens.is_empty() || windows.dispute_from >= windows.undelivered_refund {
+        if tokens.is_empty()
+            || first_order == 0
+            || windows.lock_deposit > MAX_LOCK_TIME
+            || windows.dispute_from >= windows.undelivered_refund
+        {
             return Err(Error::BadConfig);
         }
         for token in tokens.iter() {
@@ -62,7 +72,7 @@ impl FanOrders {
         let demo_windows = windows != Windows::standard();
         let config = Config { attestor, resolver, app_wallet, tokens, windows, demo_windows };
         env.storage().instance().set(&DataKey::Config, &config);
-        env.storage().instance().set(&DataKey::OrderCount, &0u64);
+        env.storage().instance().set(&DataKey::LastOrder, &(first_order - 1));
         Ok(())
     }
 
@@ -96,7 +106,9 @@ impl FanOrders {
             || terms.max_postage < 0
             || terms.join_deadline <= now
             || terms.join_deadline - now > MAX_JOIN_TIME
-            || terms.ship_by <= terms.join_deadline + config.windows.lock_deposit
+            || terms.lock_deposit < config.windows.lock_deposit
+            || terms.lock_deposit > MAX_LOCK_TIME
+            || terms.ship_by <= terms.join_deadline + terms.lock_deposit
             || terms.ship_by - terms.join_deadline > MAX_SHIP_TIME
         {
             return Err(Error::BadTerms);
@@ -124,12 +136,12 @@ impl FanOrders {
             return Err(Error::BadTerms);
         }
 
-        let id: u64 = env.storage().instance().get(&DataKey::OrderCount).unwrap_or(0) + 1;
-        env.storage().instance().set(&DataKey::OrderCount, &id);
+        let id: u64 = Self::last_order(env.clone()) + 1;
+        env.storage().instance().set(&DataKey::LastOrder, &id);
         let deposit_bps = match record.completed_orders {
-            0..=9 => 8_000,
-            10..=19 => 7_000,
-            _ => 6_000,
+            0..=9 => 10_000,
+            10..=19 => 8_500,
+            _ => 7_000,
         };
         let order = Order {
             organiser: organiser.clone(),
@@ -281,7 +293,7 @@ impl FanOrders {
             }
             order.refund_reason = if order.units < order.terms.min_units {
                 RefundReason::MinimumMissed
-            } else if now >= order.terms.join_deadline + config(&env).windows.lock_deposit {
+            } else if now >= order.terms.join_deadline + order.terms.lock_deposit {
                 RefundReason::DepositMissed
             } else {
                 return Err(Error::TooEarly);
@@ -311,9 +323,13 @@ impl FanOrders {
             order.cursor += 1;
         }
         if order.cursor == list.len() {
-            for backer in backers(&env, order_id).iter() {
+            let mut list = backers(&env, order_id);
+            for (i, mut backer) in list.clone().iter().enumerate() {
                 pay(&env, &mut order, &backer.address, backer.amount)?;
+                backer.paid = backer.amount;
+                list.set(i as u32, backer);
             }
+            write(&env, &DataKey::Backers(order_id), &list);
             Self::pay_rest_to_organiser(&env, &mut order)?;
             order.status = Status::Refunded;
             change_open_purchase(&env, &order.organiser, -order.purchase);
@@ -337,7 +353,7 @@ impl FanOrders {
         if now < order.terms.join_deadline {
             return Err(Error::TooEarly);
         }
-        if now >= order.terms.join_deadline + config(&env).windows.lock_deposit {
+        if now >= order.terms.join_deadline + order.terms.lock_deposit {
             return Err(Error::TooLate);
         }
         if order.units < order.terms.min_units {
@@ -355,8 +371,8 @@ impl FanOrders {
             order.organiser_deposit += amount;
         } else {
             order.backer_deposit += amount;
-            if order.backer_deposit * 2 > order.deposit_required {
-                return Err(Error::BackersOverHalf);
+            if order.backer_deposit * BPS > order.deposit_required * MAX_BACKING_BPS {
+                return Err(Error::BackersOverLimit);
             }
             if amount * BPS < order.deposit_required * MIN_BACKING_BPS && amount != missing {
                 return Err(Error::BadAmount);
@@ -879,11 +895,11 @@ impl FanOrders {
         if order.unsettled > 0 {
             return Err(Error::NotSettled);
         }
-        let list = backers(&env, order_id);
+        let mut list = backers(&env, order_id);
         let deposit = order.deposit_left.min(order.backer_deposit);
         let rewards = order.backer_rewards;
         let (mut deposit_paid, mut rewards_paid) = (0, 0);
-        for (i, backer) in list.iter().enumerate() {
+        for (i, mut backer) in list.clone().iter().enumerate() {
             // The last backer gets what rounding left over.
             let last = i as u32 + 1 == list.len();
             let deposit_part =
@@ -893,7 +909,10 @@ impl FanOrders {
             deposit_paid += deposit_part;
             rewards_paid += reward_part;
             pay(&env, &mut order, &backer.address, deposit_part + reward_part)?;
+            backer.paid = deposit_part + reward_part;
+            list.set(i as u32, backer);
         }
+        write(&env, &DataKey::Backers(order_id), &list);
         order.deposit_left = 0;
         order.backer_rewards = 0;
         let to_organiser = Self::pay_rest_to_organiser(&env, &mut order)?;
@@ -990,8 +1009,9 @@ impl FanOrders {
         read(&env, &DataKey::Credit(token, owner)).unwrap_or(0)
     }
 
-    pub fn order_count(env: Env) -> u64 {
-        env.storage().instance().get(&DataKey::OrderCount).unwrap_or(0)
+    /// Number of the newest order. The first number is set at deployment.
+    pub fn last_order(env: Env) -> u64 {
+        env.storage().instance().get(&DataKey::LastOrder).unwrap_or(0)
     }
 
     pub fn get_config(env: Env) -> Config {
@@ -1075,7 +1095,7 @@ impl FanOrders {
                 if list.len() >= MAX_BACKERS {
                     return Err(Error::TooManyBackers);
                 }
-                list.push_back(Backer { address: from.clone(), amount });
+                list.push_back(Backer { address: from.clone(), amount, paid: 0 });
             }
         }
         write(env, &DataKey::Backers(order_id), &list);

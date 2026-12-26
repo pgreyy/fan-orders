@@ -9,14 +9,14 @@ import { Finger, Google } from "@/ui/SignIcons";
 
 /** Look, question, answer. */
 const ASKS = [
-  ["f1", "What if you really vanish?", "Then the fans still waiting share my deposit, plus any fees not yet paid out. Each order shows your lowest possible refund before you join."],
+  ["f1", "What if you really vanish?", "Then the fans still waiting share my deposit, plus any fees not yet paid out. I'm new, so I lock the full price and that's everything back. Only home postage I already got isn't included. Each order shows the least you'd get before you join."],
   ["f27", "What if too few of us join?", "I buy nothing, and each fan is refunded the whole $22.40."],
   ["f5", "Can I drop out?", "Yes, until the join date, and your whole payment comes back to you. After that I'm out shopping with it."],
   ["f24", "What if mine turns up fake, bent or not at all?", "Film yourself opening it and report it. Your share stays frozen, and Kachee decides within 14 days."],
   ["f9", "Who pays to post it to me?", "You do, once the big box reaches me. The most it can cost is shown before you join. Customs, if your country charges it, is yours too."],
   ["f15", "Is this a crypto app?", "Stellar does the work underneath. You never touch a wallet or a coin: you log in with Google or your fingerprint, face or screen lock, and pay in your own money."],
   ["f20", "What's your cut?", "I set my own fee, and here it's $2. Kachee takes 2%, and only gets it once your parcel arrives."],
-  ["f8", "Can I run one too?", "Yes. Pass an ID check and lock the deposit: 80% of the order at first, 70% after 10 finished orders and 60% after 20."],
+  ["f8", "Can I run one too?", "Yes. Pass an ID check and lock the deposit: 100% of the order at first, 85% after 10 finished orders and 70% after 20."],
 ] as const;
 
 export default async function Home() {
@@ -48,7 +48,7 @@ export default async function Home() {
 
 <section className="step " id="protect"><div className="hold"><div className="card" data-s="4">
 <h2>First, she locks a deposit</h2>
-<p>She puts in $640 before your money is released to her. The box only opens when the albums arrive, or when she vanishes.</p>
+<p>She&apos;s new, so she puts in $800, the full price of the order, before your money is released to her. The box only opens when the albums arrive, or when she vanishes.</p>
 </div></div></section>
 
 <section className="step long"><div className="hold"><div className="card" data-s="5" data-e="6">
@@ -58,13 +58,13 @@ export default async function Home() {
 
 <section className="step long" id="leaves"><div className="hold"><div className="card" data-s="6.75" data-k="7" data-e="8">
 <h2>And if she disappears halfway?</h2>
-<p>Say only eight albums had arrived. Her deposit goes to the 32 fans still waiting.</p>
+<p>Say only eight albums had arrived. Her deposit pays back the 32 fans still waiting.</p>
 <div id="pay"><b className="big">$22.40</b><span>back to each of them, everything they paid</span></div>
 </div></div></section>
 
 <section className="step " id="run"><div className="hold"><div className="card" data-s="9">
 <h2>New organisers put down more</h2>
-<p>The deposit is 80% of the order until someone has finished 10 orders. Then it&apos;s 70%, and after 20 it&apos;s 60%. It never goes lower.</p>
+<p>The deposit is 100% of the order until someone has finished 10 orders. Then it&apos;s 85%, and after 20 it&apos;s 70%. It never goes lower.</p>
 </div></div></section>
 
 <section className="step" id="orders"><div className="hold"><div className="card ord" data-s="10">

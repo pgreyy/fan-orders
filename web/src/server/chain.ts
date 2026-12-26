@@ -3,7 +3,7 @@ import { Account, Address, Contract, TransactionBuilder, rpc, scValToNative, xdr
 import { revalidateTag, unstable_cache } from "next/cache";
 import { cache } from "react";
 import config from "../config/testnet.json";
-import type { FanFacts, OrderFacts, RecordFacts } from "../ui/facts";
+import type { BackerFacts, FanFacts, OrderFacts, RecordFacts } from "../ui/facts";
 import type { Currency, Purse } from "../ui/money";
 
 const server = new rpc.Server(config.rpcUrl);
@@ -61,6 +61,7 @@ function toOrder(id: string, o: any): OrderFacts {
     extension: {
       shipBy: Number(o.extension.new_ship_by), approvedUnits: o.extension.approved_units, granted: o.extension.granted,
     },
+    lockUntil: Number(terms.join_deadline + terms.lock_deposit),
   };
 }
 
@@ -84,6 +85,11 @@ export const fresh = {
     const addresses = (list as string[] | undefined) ?? [];
     const found = await read(addresses.map((a) => dataKey(config.fanOrders, [sym("Fan"), u64(id), person(a)])));
     return addresses.flatMap((address, i) => (found[i] ? [toFan(address, found[i])] : []));
+  },
+  /** The backers of each order. */
+  async backers(ids: string[]): Promise<BackerFacts[][]> {
+    const found = await read(ids.map((id) => dataKey(config.fanOrders, [sym("Backers"), u64(id)])));
+    return found.map((list) => ((list as any[] | undefined) ?? []).map((b) => ({ address: b.address, amount: Number(b.amount), paid: Number(b.paid) })));
   },
   /** One person's part in many orders. */
   async parts(address: string, ids: string[]): Promise<(FanFacts | null)[]> {
@@ -111,6 +117,7 @@ export const getOrders = cache(async (ids: string[]) => ids.length
   : new Map<string, OrderFacts>());
 export const getOrder = cache(async (id: string) => (await cached(`order:${id}`, `order-${id}`, () => fresh.orders([id])))[0]);
 export const getFans = cache((id: string) => cached(`fans:${id}`, `order-${id}`, () => fresh.fans(id)));
+export const getBackers = cache((id: string) => cached(`backers:${id}`, `order-${id}`, async () => (await fresh.backers([id]))[0]));
 export const getRecord = cache((address: string) => cached(`record:${address}`, `person-${address}`, () => fresh.record(address)));
 
 export function forget(id: string, people: string[] = []) {

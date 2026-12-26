@@ -34,17 +34,13 @@ export const changeBack = (me: string, currency: Currency, dollars: bigint, hint
     min_out: BigInt(Math.floor(Number(dollars) * RATES[currency] * 0.99)),
   }, hints);
 
-/**
- * Whether money this person collects can be changed in the same step. Google users confirm once for both parts. With a
- * passkey every signed call needs its own fingerprint, so it only works when the refund itself needs none (`signed` false).
- */
-export const changesItself = (me: string | undefined, receive: Currency, signed: boolean) =>
-  !!me && receive !== "USD" && (me.startsWith("G") || !signed);
+/** Whether money this person collects is changed in the same step: one confirm for Google users, one fingerprint for the others. */
+export const changesItself = (me: string | undefined, receive: Currency) => !!me && receive !== "USD";
 
 export interface Got { dollars: number; change?: { code: Currency; amount: number }; failed?: boolean }
 /** Collects money from an order and changes the dollars that arrived to the currency they picked. When the second part fails, the dollars stay. */
-export async function collect(me: string, receive: Currency, signed: boolean, hints: Hints, work: (hints: Hints) => Promise<unknown>): Promise<Got> {
-  const auto = changesItself(me, receive, signed);
+export async function collect(me: string, receive: Currency, hints: Hints, work: (hints: Hints) => Promise<unknown>): Promise<Got> {
+  const auto = changesItself(me, receive);
   let dollars = 0n;
   await work({ ...hints, approve: async (moves, ask) => {
     const got = moves.get.find((money) => money.currency === "USD")?.amount ?? 0n;
@@ -69,4 +65,16 @@ export async function collect(me: string, receive: Currency, signed: boolean, hi
       await new Promise((resolve) => setTimeout(resolve, 1_500));
     }
   }
+}
+
+/** Leaves an order. The refund and the change are one call, so either both happen or neither does. */
+export async function leave(me: string, receive: Currency, order: string, dollars: number, hints: Hints): Promise<Got> {
+  const order_id = BigInt(order);
+  if (receive === "USD") {
+    await act("orders", "leave", { order_id, fan: me }, hints);
+    return { dollars };
+  }
+  const min_out = inCurrency(BigInt(dollars), receive);
+  const amount = await act("exchange", "leave_with", { fan: me, token_out: config.tokens[receive], min_out, order_id }, hints);
+  return { dollars, change: { code: receive, amount: Number(amount ?? min_out) } };
 }

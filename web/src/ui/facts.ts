@@ -14,6 +14,13 @@ export interface OrderFacts {
   held: number; backerRewards: number;
   receipt: string | null; boxPhoto: string | null; boxConfirmed: boolean;
   extension: { shipBy: number; approvedUnits: number; granted: boolean };
+  /** The deposit has to be complete before this time. Each order sets its own. */
+  lockUntil: number;
+}
+export interface BackerFacts {
+  address: string; amount: number;
+  /** What came back when the order ended. Zero until then. */
+  paid: number;
 }
 export interface FanFacts {
   address: string; quantities: number[]; units: number; purchase: number; organiserFee: number; appFee: number;
@@ -46,7 +53,9 @@ export function least(o: OrderFacts, quantities: number[]) {
   return Math.floor((q.purchase * bps) / 10_000) + q.fee + q.appFee;
 }
 export const depositNeeded = (purchase: number, bps: number) => Math.ceil((purchase * bps) / 10_000);
-export const depositBpsFor = (finished: number) => (finished < 10 ? 8_000 : finished < 20 ? 7_000 : 6_000);
+/** The part of an order that organisers lock, by how many orders they finished. */
+export const LADDER = [{ from: 0, bps: 10_000 }, { from: 10, bps: 8_500 }, { from: 20, bps: 7_000 }];
+export const depositBpsFor = (finished: number) => LADDER.findLast((step) => finished >= step.from)!.bps;
 /** A fan who did not pay postage in time has lost protection. */
 export const lapsed = (fan: FanFacts, now: number, payPostage: number) =>
   fan.postageRequestedAt > 0 && !fan.postagePaid && now >= fan.postageRequestedAt + payPostage;
@@ -80,3 +89,34 @@ export function lateRefunds(o: OrderFacts, fans: FanFacts[], now: number, payPos
 export const depositBack = (o: OrderFacts) => o.held - Math.min(o.depositLeft, o.backerDeposit) - o.backerRewards;
 /** What the organiser gives back to cancel. */
 export const cancelCost = (o: OrderFacts) => o.purchase - o.shippingReturned + o.postageReleased;
+/** The organiser never posted, also when what was left has been paid out since. */
+export const vanished = (o: OrderFacts) => o.defaultedAt > 0;
+/** Too few joined, or the deposit wasn't complete in time. Everyone gets their money back. */
+export const missed = (o: OrderFacts, now: number) =>
+  o.status === Status.Open && now >= o.deadline && (o.units < o.minimum || now >= o.lockUntil);
+
+/* Backers. The contract lets up to 10 of them cover at most a quarter of a deposit, for 60% of the organiser's fee times their part. */
+const MAX_BACKERS = 10, MAX_BACKING = 2_500, MIN_BACKING = 500, BACKER_FEE = 6_000;
+/** What a backer can still put in, or null when this order takes no backers now. */
+export function backing(o: OrderFacts, backers: BackerFacts[], now: number, me?: string) {
+  if (o.status !== Status.Open || now < o.deadline || missed(o, now)) return null;
+  if (backers.length >= MAX_BACKERS && !backers.some((backer) => backer.address === me)) return null;
+  const deposit = depositNeeded(o.purchase, o.depositBps), missing = deposit - o.organiserDeposit - o.backerDeposit;
+  const most = Math.min(missing, Math.floor((deposit * MAX_BACKING) / 10_000) - o.backerDeposit);
+  const least = Math.min(missing, Math.ceil((deposit * MIN_BACKING) / 10_000));
+  return most > 0 && most >= least ? { deposit, missing, most, least } : null;
+}
+/** What `amount` in the deposit earns when every parcel arrives. */
+export const earnings = (o: OrderFacts, amount: number) =>
+  Math.floor((o.fee * o.units * (BACKER_FEE / 10_000) * amount) / Math.max(1, depositNeeded(o.purchase, o.depositBps)));
+/** What one backer gets when the order is finished now, the same sum the contract makes. The last one gets what rounding left. */
+export function backerPart(o: OrderFacts, backers: BackerFacts[], address: string) {
+  const part = (whole: number, amount: number) => Number((BigInt(whole) * BigInt(amount)) / BigInt(o.backerDeposit));
+  const both = [Math.min(o.depositLeft, o.backerDeposit), o.backerRewards];
+  const at = backers.findIndex((backer) => backer.address === address);
+  if (at < 0) return 0;
+  return sum(both, (whole) => (at === backers.length - 1
+    ? whole - sum(backers.slice(0, -1), (backer) => part(whole, backer.amount)) : part(whole, backers[at].amount)));
+}
+/** Every parcel is settled, so the deposit can go back to its owners. */
+export const canFinish = (o: OrderFacts) => o.unsettled === 0 && !o.defaultScanning && (o.status === Status.Active || o.status === Status.Defaulted);

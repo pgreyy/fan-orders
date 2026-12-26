@@ -2,7 +2,7 @@ import "server-only";
 import { cookies, headers } from "next/headers";
 import { cache } from "react";
 import type { Listed, Lists } from "../landing/cards";
-import { Status, least, places, placesLeft, quote, usd, type OrderFacts } from "../ui/facts";
+import { Status, backing, least, places, placesLeft, quote, usd, type OrderFacts } from "../ui/facts";
 import { isArt } from "../ui/flat";
 import { guessCurrency, isCurrency, type Currency } from "../ui/money";
 import { day } from "../ui/when";
@@ -46,14 +46,14 @@ export function listed(row: Record<string, any>, facts: OrderFacts): Listed {
   const one = (available.length ? available : options).sort((a, b) => quote(facts, a).total - quote(facts, b).total)[0];
   return {
     id: String(row.id), tab: "open", title: row.title, short: row.short ?? row.title, city: row.city, ...picture(row),
-    left: placesLeft(facts), of: places(facts), total: usd(quote(facts, one).total), least: usd(least(facts, one)),
+    left: placesLeft(facts), of: places(facts), total: usd(quote(facts, one).total), least: usd(least(facts, one)), by: row.by ?? "the organiser",
   };
 }
 
 export async function openOrders(query = "", most = 24, withArt = false): Promise<{ list: Listed[]; more: boolean }> {
   const enough = Math.max(most, withArt ? 60 : 24); // sorted by how full they are before the list is cut
   const rows = await sql`
-    select o.*, i.name as short from orders o
+    select o.*, i.name as short, r.name as by from orders o join people r on r.address = o.organiser
     left join order_items i on i.order_id = o.id and i.position = 0
     where not o.hidden and o.join_deadline > now() and (not ${withArt} or o.art is not null)
       and (o.title ilike ${pattern(query)} or o.city ilike ${pattern(query)}
@@ -70,6 +70,19 @@ export async function openOrders(query = "", most = 24, withArt = false): Promis
   // The home page has three places, so full orders only fill the ones left over.
   if (withArt) list.sort((a, b) => Number(!a.left) - Number(!b.left));
   return { list: list.slice(0, most), more: rows.length > most };
+}
+
+/** Orders that closed with enough fans and still need backers for the deposit. */
+export async function waitingForBackers() {
+  const rows = await sql`
+    select o.*, i.name as short from orders o left join order_items i on i.order_id = o.id and i.position = 0
+    where not o.hidden and o.join_deadline <= now() and o.join_deadline > now() - interval '60 days'
+    order by o.join_deadline desc limit 60`;
+  const facts = await getOrders(rows.map((row) => String(row.id))), now = Math.floor(Date.now() / 1000);
+  return rows.flatMap((row) => {
+    const order = facts.get(String(row.id)), room = order && backing(order, [], now);
+    return room ? [{ card: listed(row, order), most: room.most, until: order.lockUntil }] : [];
+  });
 }
 
 const things = (rows: Record<string, any>[], tab: "soon" | "want"): Listed[] => rows.map((row) => ({

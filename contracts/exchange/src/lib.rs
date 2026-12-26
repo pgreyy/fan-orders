@@ -25,6 +25,7 @@ pub trait Orders {
     fn quote(env: Env, order_id: u64, quantities: Vec<u32>) -> Map<Symbol, Val>;
     fn get_fan(env: Env, order_id: u64, fan: Address) -> Map<Symbol, Val>;
     fn join(env: Env, order_id: u64, fan: Address, quantities: Vec<u32>);
+    fn leave(env: Env, order_id: u64, fan: Address);
     fn pay_postage(env: Env, order_id: u64, fan: Address);
     fn fund_deposit(env: Env, order_id: u64, from: Address, amount: i128) -> Val;
 }
@@ -146,18 +147,23 @@ impl Exchange {
         min_out: i128,
     ) -> Result<i128, Error> {
         from.require_auth();
-        if usd_amount <= 0 {
-            return Err(Error::BadAmount);
-        }
-        let amount_out = usd_amount * rate(&env, &token_out)? / SCALE;
-        if amount_out <= 0 || amount_out < min_out {
-            return Err(Error::RateMoved);
-        }
-        let (usd, here) = (usd(&env), env.current_contract_address());
-        TokenClient::new(&env, &usd).transfer(&from, &here, &usd_amount);
-        TokenClient::new(&env, &token_out).transfer(&here, &from, &amount_out);
-        Swapped { person: from, token_in: usd, token_out, amount_in: usd_amount, amount_out }.publish(&env);
-        Ok(amount_out)
+        swap_out(&env, &from, &token_out, usd_amount, min_out)
+    }
+
+    /// Leaves an order and turns the dollars that come back into `token_out`.
+    /// Returns the amount paid out. When the change fails, nobody leaves.
+    pub fn leave_with(
+        env: Env,
+        fan: Address,
+        token_out: Address,
+        min_out: i128,
+        order_id: u64,
+    ) -> Result<i128, Error> {
+        fan.require_auth();
+        let usd = TokenClient::new(&env, &usd(&env));
+        let before = usd.balance(&fan);
+        orders(&env).leave(&order_id, &fan);
+        swap_out(&env, &fan, &token_out, usd.balance(&fan) - before, min_out)
     }
 
     /// What `usd_amount` dollars cost in `token_in`, rounded up.
@@ -195,6 +201,29 @@ fn swap_in(env: &Env, person: &Address, token_in: &Address, max_in: i128, usd_am
     }
     .publish(env);
     Ok(())
+}
+
+/// Takes exact dollars from the person and sends them another currency.
+fn swap_out(env: &Env, person: &Address, token_out: &Address, usd_amount: i128, min_out: i128) -> Result<i128, Error> {
+    if usd_amount <= 0 {
+        return Err(Error::BadAmount);
+    }
+    let amount_out = usd_amount * rate(env, token_out)? / SCALE;
+    if amount_out <= 0 || amount_out < min_out {
+        return Err(Error::RateMoved);
+    }
+    let (usd, here) = (usd(env), env.current_contract_address());
+    TokenClient::new(env, &usd).transfer(person, &here, &usd_amount);
+    TokenClient::new(env, token_out).transfer(&here, person, &amount_out);
+    Swapped {
+        person: person.clone(),
+        token_in: usd,
+        token_out: token_out.clone(),
+        amount_in: usd_amount,
+        amount_out,
+    }
+    .publish(env);
+    Ok(amount_out)
 }
 
 fn field(env: &Env, map: &Map<Symbol, Val>, name: &str) -> i128 {

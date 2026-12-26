@@ -65,6 +65,13 @@ export interface Client {
   join_with: ({fan, token_in, max_in, order_id, quantities}: {fan: string, token_in: string, max_in: i128, order_id: u64, quantities: Array<u32>}, options?: MethodOptions) => Promise<AssembledTransaction<Result<void>>>
 
   /**
+   * Construct and simulate a leave_with transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   * Leaves an order and turns the dollars that come back into `token_out`.
+   * Returns the amount paid out. When the change fails, nobody leaves.
+   */
+  leave_with: ({fan, token_out, min_out, order_id}: {fan: string, token_out: string, min_out: i128, order_id: u64}, options?: MethodOptions) => Promise<AssembledTransaction<Result<i128>>>
+
+  /**
    * Construct and simulate a change_back transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Turns dollars back into another currency. Returns the amount paid out.
    */
@@ -108,6 +115,7 @@ export class Client extends ContractClient {
         "AAAAAAAAADlXaGF0IGB1c2RfYW1vdW50YCBkb2xsYXJzIGNvc3QgaW4gYHRva2VuX2luYCwgcm91bmRlZCB1cC4AAAAAAAAIcXVvdGVfaW4AAAACAAAAAAAAAAh0b2tlbl9pbgAAABMAAAAAAAAACnVzZF9hbW91bnQAAAAAAAsAAAABAAAD6QAAAAsAAAfQAAAABUVycm9yAAAA",
         "AAAAAAAAAAtBZG1pbiBvbmx5LgAAAAAIc2V0X3JhdGUAAAACAAAAAAAAAAV0b2tlbgAAAAAAABMAAAAAAAAABHJhdGUAAAALAAAAAQAAA+kAAAACAAAH0AAAAAVFcnJvcgAAAA==",
         "AAAAAAAAAC1Kb2lucyBhbiBvcmRlciBmb3IgYGZhbmAsIHBhaWQgaW4gYHRva2VuX2luYC4AAAAAAAAJam9pbl93aXRoAAAAAAAABQAAAAAAAAADZmFuAAAAABMAAAAAAAAACHRva2VuX2luAAAAEwAAAAAAAAAGbWF4X2luAAAAAAALAAAAAAAAAAhvcmRlcl9pZAAAAAYAAAAAAAAACnF1YW50aXRpZXMAAAAAA+oAAAAEAAAAAQAAA+kAAAACAAAH0AAAAAVFcnJvcgAAAA==",
+        "AAAAAAAAAIlMZWF2ZXMgYW4gb3JkZXIgYW5kIHR1cm5zIHRoZSBkb2xsYXJzIHRoYXQgY29tZSBiYWNrIGludG8gYHRva2VuX291dGAuClJldHVybnMgdGhlIGFtb3VudCBwYWlkIG91dC4gV2hlbiB0aGUgY2hhbmdlIGZhaWxzLCBub2JvZHkgbGVhdmVzLgAAAAAAAApsZWF2ZV93aXRoAAAAAAAEAAAAAAAAAANmYW4AAAAAEwAAAAAAAAAJdG9rZW5fb3V0AAAAAAAAEwAAAAAAAAAHbWluX291dAAAAAALAAAAAAAAAAhvcmRlcl9pZAAAAAYAAAABAAAD6QAAAAsAAAfQAAAABUVycm9yAAAA",
         "AAAAAAAAAEZUdXJucyBkb2xsYXJzIGJhY2sgaW50byBhbm90aGVyIGN1cnJlbmN5LiBSZXR1cm5zIHRoZSBhbW91bnQgcGFpZCBvdXQuAAAAAAALY2hhbmdlX2JhY2sAAAAABAAAAAAAAAAEZnJvbQAAABMAAAAAAAAACXRva2VuX291dAAAAAAAABMAAAAAAAAACnVzZF9hbW91bnQAAAAAAAsAAAAAAAAAB21pbl9vdXQAAAAACwAAAAEAAAPpAAAACwAAB9AAAAAFRXJyb3IAAAA=",
         "AAAAAAAAADlQdXRzIGBhbW91bnRgIGRvbGxhcnMgaW50byBhbiBvcmRlcidzIGRlcG9zaXQgZm9yIGBmcm9tYC4AAAAAAAAMZGVwb3NpdF93aXRoAAAABQAAAAAAAAAEZnJvbQAAABMAAAAAAAAACHRva2VuX2luAAAAEwAAAAAAAAAGbWF4X2luAAAAAAALAAAAAAAAAAhvcmRlcl9pZAAAAAYAAAAAAAAABmFtb3VudAAAAAAACwAAAAEAAAPpAAAAAgAAB9AAAAAFRXJyb3IAAAA=",
         "AAAAAAAAADRQYXlzIHRoZSBob21lIHBvc3RhZ2UgdGhlIG9yZ2FuaXNlciBhc2tlZCBgZmFuYCBmb3IuAAAADHBvc3RhZ2Vfd2l0aAAAAAQAAAAAAAAAA2ZhbgAAAAATAAAAAAAAAAh0b2tlbl9pbgAAABMAAAAAAAAABm1heF9pbgAAAAAACwAAAAAAAAAIb3JkZXJfaWQAAAAGAAAAAQAAA+kAAAACAAAH0AAAAAVFcnJvcgAAAA==",
@@ -119,6 +127,7 @@ export class Client extends ContractClient {
     quote_in: this.txFromJSON<Result<i128>>,
         set_rate: this.txFromJSON<Result<void>>,
         join_with: this.txFromJSON<Result<void>>,
+        leave_with: this.txFromJSON<Result<i128>>,
         change_back: this.txFromJSON<Result<i128>>,
         deposit_with: this.txFromJSON<Result<void>>,
         postage_with: this.txFromJSON<Result<void>>

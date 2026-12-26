@@ -32,6 +32,7 @@ fn terms(env: &Env, token: &Address, min_units: u32, price: i128, shipping: i128
         items: vec![env, Item { price, group_shipping: shipping, max_quantity: 1_000 }],
         min_units,
         join_deadline: T0 + 7 * DAY,
+        lock_deposit: 3 * DAY,
         ship_by: T0 + 30 * DAY,
         fee_per_unit: fee,
         max_postage: 5 * USDC,
@@ -41,6 +42,10 @@ fn terms(env: &Env, token: &Address, min_units: u32, price: i128, shipping: i128
 /// Opens an order with a 7 day join deadline and a 30 day ship-by date, and
 /// lets `fan_count` fans join with one unit each.
 fn setup(fan_count: u32, min_units: u32, largest_completed: i128) -> Setup {
+    setup_with(fan_count, min_units, largest_completed, 1)
+}
+
+fn setup_with(fan_count: u32, min_units: u32, largest_completed: i128, completed_orders: u32) -> Setup {
     let env = Env::default();
     env.mock_all_auths();
     // The test host also bills its own auth recording to this budget. Mainnet
@@ -59,12 +64,13 @@ fn setup(fan_count: u32, min_units: u32, largest_completed: i128) -> Setup {
             app_wallet.clone(),
             vec![&env, asset.clone()],
             Windows::standard(),
+            1u64,
         ),
     );
     let contract = FanOrdersClient::new(&env, &id);
     contract.set_id_flag(&organiser, &(T0 + 365 * DAY));
     if largest_completed > 0 {
-        let record = Record { completed_orders: 1, largest_completed, defaulted: false };
+        let record = Record { completed_orders, largest_completed, defaulted: false };
         env.as_contract(&id, || write(&env, &DataKey::Record(organiser.clone()), &record));
     }
     mint.mint(&organiser, &BIG_START);
@@ -88,7 +94,7 @@ impl Setup {
     fn check_money(&self) {
         let held = self.token.balance(&self.contract.address);
         let (mut money_in, mut money_out) = (0, 0);
-        for id in 1..=self.contract.order_count() {
+        for id in 1..=self.contract.last_order() {
             let order = self.contract.get_order(&id);
             money_in += order.money_in;
             money_out += order.money_out;
@@ -135,10 +141,16 @@ fn missed_minimum_refunds_everyone() {
 #[test]
 fn default_payout_maths() {
     // (parcels completed of 40, share of purchase money each waiting fan gets)
-    for (completed, share, bps) in [(0u32, 16 * USDC, 8_000), (8, 20 * USDC, 10_000)] {
-        let s = setup(40, 40, 400 * USDC);
+    // for an organiser with 0, 10 and 20 finished orders.
+    for (finished, deposit, completed, share, bps) in [
+        (0u32, 800, 0u32, 20 * USDC, 10_000),
+        (10, 680, 0, 17 * USDC, 8_500),
+        (20, 560, 0, 14 * USDC, 7_000),
+        (20, 560, 12, 20 * USDC, 10_000),
+    ] {
+        let s = setup_with(40, 40, 400 * USDC, finished);
         s.lock_deposit();
-        assert_eq!(s.contract.get_order(&1).deposit_left, 640 * USDC);
+        assert_eq!(s.contract.get_order(&1).deposit_left, deposit * USDC);
         for fan in s.fans.iter().take(completed as usize) {
             s.track(&fan);
             s.contract.confirm_parcel(&1, &fan);
@@ -338,8 +350,8 @@ fn abuse() {
     s.contract.declare_default(&1, &fan(0));
     while !s.contract.default_batch(&1, &20) {}
     s.check_money();
-    // Deposit of 96 shared by the five protected fans.
-    let share = 96 * USDC / 5;
+    // Deposit of 120 for five protected fans: all their purchase money.
+    let share = PURCHASE;
     assert_eq!(s.balance(&fan(0)), FAN_START - PAID - postage + share + FEE + APP_FEE);
     assert_eq!(s.balance(&fan(2)), FAN_START - PURCHASE);
     assert_eq!(s.contract.get_fan(&1, &fan(2)).parcel, Parcel::Lapsed);
@@ -482,7 +494,7 @@ fn date_limits_and_refused_payment() {
 #[test]
 fn deposit_ladder() {
     let s = setup(0, 1, 0);
-    for (completed_orders, bps) in [(0, 8_000), (9, 8_000), (10, 7_000), (19, 7_000), (20, 6_000)] {
+    for (completed_orders, bps) in [(0, 10_000), (9, 10_000), (10, 8_500), (19, 8_500), (20, 7_000), (500, 7_000)] {
         let record = Record { completed_orders, largest_completed: 0, defaulted: false };
         s.env.as_contract(&s.contract.address, || {
             write(&s.env, &DataKey::Record(s.organiser.clone()), &record)
@@ -493,4 +505,133 @@ fn deposit_ladder() {
         );
         assert_eq!(s.contract.get_order(&id).deposit_bps, bps);
     }
+}
+
+/// 40 fans, a deposit of 800 and two backers with 120 and 80, together 25%.
+fn backed() -> (Setup, Address, Address) {
+    let mut s = setup_with(40, 40, 400 * USDC, 0);
+    let mut backer = || {
+        let address = Address::generate(&s.env);
+        StellarAssetClient::new(&s.env, &s.token.address).mint(&address, &(500 * USDC));
+        s.minted += 500 * USDC;
+        s.fans.push_back(address.clone());
+        address
+    };
+    let (one, two) = (backer(), backer());
+    s.at_day(7);
+    let fund = |from: &Address, amount: i128| s.contract.try_fund_deposit(&1, from, &(amount * USDC));
+    assert_eq!(fund(&one, 39), Err(Ok(Error::BadAmount))); // less than 5%
+    assert_eq!(fund(&one, 201), Err(Ok(Error::BackersOverLimit)));
+    assert_eq!(fund(&one, 120), Ok(Ok(Status::Open)));
+    assert_eq!(fund(&two, 81), Err(Ok(Error::BackersOverLimit)));
+    assert_eq!(fund(&two, 80), Ok(Ok(Status::Open)));
+    assert_eq!(fund(&one, 40), Err(Ok(Error::BackersOverLimit)));
+    assert_eq!(fund(&s.organiser, 600), Ok(Ok(Status::Active)));
+    assert_eq!(s.balance(&s.organiser), BIG_START + 200 * USDC);
+    s.check_money();
+    (s, one, two)
+}
+
+#[test]
+fn backers_are_paid_when_it_ends_well() {
+    let (s, one, two) = backed();
+    for fan in s.fans.iter().take(40) {
+        s.track(&fan);
+        s.contract.confirm_parcel(&1, &fan);
+    }
+    s.contract.close_order(&1);
+    s.check_money();
+    // Fees of 80. Backers cover a quarter, so they earn 60% x 25% = 12, split 3 to 2.
+    assert_eq!(s.balance(&one), 500 * USDC + 72 * USDC / 10);
+    assert_eq!(s.balance(&two), 500 * USDC + 48 * USDC / 10);
+    assert_eq!(s.balance(&s.organiser), BIG_START + 800 * USDC + 68 * USDC);
+    assert_eq!(s.balance(&s.app_wallet), 16 * USDC);
+    assert_eq!(s.balance(&s.contract.address), 0);
+}
+
+#[test]
+fn backers_lose_when_the_organiser_vanishes() {
+    // (parcels completed of 40, what is left of the backers' 200, their part of the fees)
+    for (completed, left, rewards) in [(0u32, 0, 0), (4, 80 * USDC, 12 * USDC / 10), (12, 200 * USDC, 36 * USDC / 10)] {
+        let (s, one, two) = backed();
+        for fan in s.fans.iter().take(completed as usize) {
+            s.track(&fan);
+            s.contract.confirm_parcel(&1, &fan);
+        }
+        s.at_day(37);
+        s.contract.declare_default(&1, &s.fans.get_unchecked(39));
+        while !s.contract.default_batch(&1, &20) {}
+        for fan in s.fans.iter().take(40).skip(completed as usize) {
+            assert_eq!(s.balance(&fan), FAN_START);
+        }
+        s.contract.close_order(&1);
+        s.check_money();
+        assert_eq!(s.balance(&one), 380 * USDC + (left + rewards) * 3 / 5);
+        assert_eq!(s.balance(&two), 420 * USDC + (left + rewards) * 2 / 5);
+        for (backer, start) in s.contract.get_backers(&1).iter().zip([380 * USDC, 420 * USDC]) {
+            assert_eq!(backer.paid, s.balance(&backer.address) - start);
+        }
+        assert_eq!(s.balance(&s.contract.address), 0);
+    }
+}
+
+#[test]
+fn each_order_has_its_own_time_to_lock() {
+    let s = setup(0, 1, 0);
+    let mint = StellarAssetClient::new(&s.env, &s.token.address);
+    let open = |lock_deposit: u64, ship_by: u64| {
+        let mut terms = terms(&s.env, &s.token.address, 1, PRICE, SHIPPING, FEE);
+        (terms.lock_deposit, terms.ship_by) = (lock_deposit, ship_by);
+        s.contract.try_open_order(&s.organiser, &terms)
+    };
+    let late = T0 + 100 * DAY;
+    assert_eq!(open(3 * DAY - 1, late), Err(Ok(Error::BadTerms)));
+    assert_eq!(open(60 * DAY + 1, late), Err(Ok(Error::BadTerms)));
+    assert_eq!(open(60 * DAY, T0 + 67 * DAY), Err(Ok(Error::BadTerms)));
+    assert_eq!(open(60 * DAY, late), Ok(Ok(2)));
+    assert_eq!(open(60 * DAY, late), Ok(Ok(3)));
+    let (fan, backer) = (Address::generate(&s.env), Address::generate(&s.env));
+    for person in [&fan, &backer] {
+        mint.mint(person, &FAN_START);
+    }
+    for id in [1, 2, 3] {
+        s.contract.join(&id, &fan, &vec![&s.env, 1]);
+    }
+    assert_eq!(s.contract.try_fund_deposit(&2, &backer, &(5 * USDC)), Err(Ok(Error::TooEarly)));
+    s.at_day(10);
+    // Three days are over for the first order, while the others still take backers.
+    assert_eq!(s.contract.try_fund_deposit(&1, &backer, &(5 * USDC)), Err(Ok(Error::TooLate)));
+    assert_eq!(s.contract.refund_batch(&1, &20), Status::Refunded);
+    assert_eq!(s.contract.try_refund_batch(&2, &20), Err(Ok(Error::TooEarly)));
+    for id in [2, 3] {
+        s.contract.fund_deposit(&id, &backer, &(5 * USDC));
+    }
+    s.env.ledger().set_timestamp(T0 + 67 * DAY - 1);
+    assert_eq!(s.contract.fund_deposit(&2, &s.organiser, &(15 * USDC)), Status::Active);
+    // Nobody completed the last one: the fan and the backer get everything back.
+    s.at_day(67);
+    assert_eq!(s.contract.try_fund_deposit(&3, &s.organiser, &(15 * USDC)), Err(Ok(Error::TooLate)));
+    assert_eq!(s.contract.refund_batch(&3, &20), Status::Refunded);
+    assert_eq!(s.balance(&backer), FAN_START - 5 * USDC);
+    assert_eq!(s.balance(&fan), FAN_START - PAID);
+    assert_eq!(s.contract.get_backers(&3).first_unchecked().paid, 5 * USDC);
+    assert_eq!(s.contract.get_backers(&2).first_unchecked().paid, 0);
+}
+
+#[test]
+fn order_numbers_start_where_they_are_told_to() {
+    let s = setup(0, 1, 0);
+    let config = s.contract.get_config();
+    let next = |first: u64| {
+        let args = (config.attestor.clone(), config.resolver.clone(), config.app_wallet.clone(),
+            config.tokens.clone(), config.windows.clone(), first);
+        FanOrdersClient::new(&s.env, &s.env.register(FanOrders, args))
+    };
+    let contract = next(1001);
+    contract.set_id_flag(&s.organiser, &(T0 + DAY));
+    let terms = terms(&s.env, &s.token.address, 1, PRICE, SHIPPING, FEE);
+    assert_eq!(contract.open_order(&s.organiser, &terms), 1001);
+    assert_eq!(contract.open_order(&s.organiser, &terms), 1002);
+    assert_eq!(contract.last_order(), 1002);
+    assert_eq!(contract.try_get_order(&1), Err(Ok(Error::OrderNotFound)));
 }

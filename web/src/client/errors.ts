@@ -11,6 +11,8 @@ const ORDERS: Record<number, string> = {
   13: "This order can't take more money right now.",
   14: "Someone took the last place just before you.",
   16: "The time for that has passed.",
+  19: "Backers can put in at most a quarter of the deposit. Try a smaller amount.",
+  20: "This order has all the backers it can take.",
   28: "Add the courier and number for the last group first.",
   39: "This is your own order, so you can't join it.",
 };

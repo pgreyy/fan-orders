@@ -65,7 +65,7 @@ export const usesDollars = (purse: Purse | null, dollars: number, code: Currency
 export const dollarsNote = (code: Currency) => `You don't have enough ${MONEY_WORD[code]}, so this uses your dollars.`;
 export const payDollars = (dollars: number) => `Pay ${price(dollars / 1e7, "USD")} from your dollars`;
 /** The least that comes back, next to a price in the same currency. It arrives in dollars, so other currencies say "about". */
-export const atLeast = (dollars: number, code: Currency) => `At least ${code === "USD" ? "" : "about "}${price(dollars, code)} back`;
+export const atLeast = (dollars: number, total: number, name: string, code: Currency) => dollars >= total ? `Everything back if ${name} vanishes` : `At least ${code === "USD" ? "" : "about "}${price(dollars, code)} back`;
 /** Dollars on the chain in another currency, rounded down like the exchange does. */
 export const inCurrency = (dollars: bigint, code: Currency) => (dollars * BigInt(Math.round(RATES[code] * 1e7))) / 10_000_000n;
 /** Money that arrives, never shown as more than it is. */

@@ -4,9 +4,14 @@
  * Public IDs go to web/src/config/testnet.json. Secrets the site needs go to
  * web/.env.local. The resolver key and both recovery keys go to _private/ and
  * are never given to the site. Git ignores both places.
+ *
+ * `npm run deploy:site -- --keep` only replaces the order and exchange contracts.
+ * It keeps the test currencies, so everyone's balances stay, and the attestor,
+ * the resolver and all keys. New orders get numbers no earlier order had.
  */
 import { randomBytes } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { neon } from "@neondatabase/serverless";
 import { Address, Keypair, Networks, nativeToScVal } from "@stellar/stellar-sdk";
 import {
   ControlKey, Network, constructorArgs, controlConstructorArgs, exchangeConstructorArgs, uploadWasm,
@@ -16,37 +21,53 @@ import { CONFIG_FILE, CURRENCIES, FLOAT_USD, ONE, deployContract, fund, log, min
 const RPC_URL = "https://soroban-testnet.stellar.org";
 const CHANNELS_URL = "https://channels.openzeppelin.com/testnet";
 
-/** Seconds. Short, so a whole order can be tried in one sitting. */
+/** Seconds. Short, so a whole order can be tried in one sitting. An order can give up to 60 days for `lock_deposit`. */
 const WINDOWS = {
   lock_deposit: 900, pay_postage: 1800, delivered_complete: 900, dispute_from: 900,
   undelivered_refund: 3600, resolve: 900, default_grace: 60, max_extension: 3600,
 };
 
 const net = new Network(RPC_URL, Networks.TESTNET);
-const operator = Keypair.random();
-const minter = Keypair.random();
+const before = readEnv();
+const keep = process.argv.includes("--keep");
+const old = keep ? JSON.parse(readFileSync(CONFIG_FILE, "utf8")) : null;
+const operator = keep ? Keypair.fromSecret(before.OPERATOR_SECRET) : Keypair.random();
+const minter = keep ? Keypair.fromSecret(before.MINTER_SECRET) : Keypair.random();
 const seeds = Object.fromEntries(
   ["attestor", "attestorRecovery", "resolver", "resolverRecovery"].map((name) => [name, randomBytes(32)]));
 const key = (name: string) => new ControlKey(seeds[name]);
 
-log("Creating the operator and minter accounts");
-await Promise.all([operator, minter].map((account) => fund(net, account.publicKey())));
+/** The number of the first order: the thousand after the newest order in the site's database, plus one. */
+async function firstOrder(): Promise<bigint> {
+  if (!before.DATABASE_URL) return 1n;
+  const sql = neon(before.DATABASE_URL);
+  const [{ there }] = await sql`select to_regclass('orders') is not null as there`;
+  if (!there) return 1n;
+  const [{ newest }] = await sql`select coalesce(max(id), 0)::int as newest from orders`;
+  return newest ? BigInt((Math.floor(newest / 1_000) + 1) * 1_000 + 1) : 1n;
+}
+const first = await firstOrder();
 
-// Saved before anything is deployed, so a failed run never loses a key in use.
-mkdirSync("_private", { recursive: true, mode: 0o700 });
-const stamp = new Date().toISOString().replace(/[:.]/g, "-");
-writeFileSync(`_private/site-keys-${stamp}.json`, JSON.stringify({
-  resolverSeed: seeds.resolver.toString("hex"),
-  attestorRecoverySeed: seeds.attestorRecovery.toString("hex"),
-  resolverRecoverySeed: seeds.resolverRecovery.toString("hex"),
-}, null, 2), { mode: 0o600 });
+if (!keep) {
+  log("Creating the operator and minter accounts");
+  await Promise.all([operator, minter].map((account) => fund(net, account.publicKey())));
+
+  // Saved before anything is deployed, so a failed run never loses a key in use.
+  mkdirSync("_private", { recursive: true, mode: 0o700 });
+  const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+  writeFileSync(`_private/site-keys-${stamp}.json`, JSON.stringify({
+    resolverSeed: seeds.resolver.toString("hex"),
+    attestorRecoverySeed: seeds.attestorRecovery.toString("hex"),
+    resolverRecoverySeed: seeds.resolverRecovery.toString("hex"),
+  }, null, 2), { mode: 0o600 });
+}
 
 const target = "target/wasm32v1-none/release";
 const mock = (name: string) => `contracts/${name}/target/wasm32v1-none/release/${name.replace("-", "_")}.wasm`;
 const upload = async (file: string, signer: Keypair) => (await uploadWasm(net, signer, readFileSync(file))).value;
-const [[control, escrow, exchange], [usdWasm, tokenWasm]] = await Promise.all([
-  Promise.all(["control_account", "fan_orders", "exchange"].map((n) => upload(`${target}/${n}.wasm`, operator))),
-  Promise.all(["mock-usdc", "mock-token"].map((n) => upload(mock(n), minter))),
+const [[escrow, exchange, control], [usdWasm, tokenWasm]] = await Promise.all([
+  Promise.all(["fan_orders", "exchange", ...(keep ? [] : ["control_account"])].map((n) => upload(`${target}/${n}.wasm`, operator))),
+  Promise.all(keep ? [] : ["mock-usdc", "mock-token"].map((n) => upload(mock(n), minter))),
 ]);
 log("Contract code uploaded");
 
@@ -66,11 +87,13 @@ const deployControl = async () => [
   await deployContract(net, operator, control,
     controlConstructorArgs(key("resolver"), key("resolverRecovery"), ["resolve_dispute"]), "resolver control-account"),
 ];
-const [tokens, [attestor, resolver]] = await Promise.all([deployTokens(), deployControl()]);
+const [tokens, [attestor, resolver]]: [Record<string, string>, string[]] = keep ? [old.tokens, [old.attestor, old.resolver]]
+  : await Promise.all([deployTokens(), deployControl()]);
 
 const fanOrders = await deployContract(net, operator, escrow, constructorArgs({
   attestor, resolver, app_wallet: operator.publicKey(), tokens: [tokens.USD],
   windows: Object.fromEntries(Object.entries(WINDOWS).map(([k, v]) => [k, BigInt(v)])) as never,
+  first_order: first,
 }), "fan-orders");
 
 const rates = Object.entries(CURRENCIES).map(([code, { rate }]) => ({
@@ -92,9 +115,9 @@ writeFileSync(CONFIG_FILE, JSON.stringify({
   fanOrders, exchange: exchangeId, attestor, resolver, tokens,
   rates: { USD: 1, ...Object.fromEntries(Object.entries(CURRENCIES).map(([code, { rate }]) => [code, rate])) },
   windows: WINDOWS,
+  firstOrder: Number(first),
 }, null, 2) + "\n");
 
-const before = readEnv();
 let relayKey = before.CHANNELS_API_KEY;
 if (!relayKey) {
   const answer = await (await fetch(`${CHANNELS_URL}/gen`)).json() as { apiKey?: string };
@@ -103,7 +126,7 @@ if (!relayKey) {
 }
 writeEnv({
   OPERATOR_SECRET: operator.secret(),
-  ATTESTOR_KEY: seeds.attestor.toString("hex"),
+  ATTESTOR_KEY: keep ? before.ATTESTOR_KEY : seeds.attestor.toString("hex"),
   MINTER_SECRET: minter.secret(),
   CHANNELS_API_KEY: relayKey,
   ADDRESS_KEY: before.ADDRESS_KEY ?? randomBytes(32).toString("hex"),
@@ -111,4 +134,4 @@ writeEnv({
   NEXT_PUBLIC_RP_ID: before.NEXT_PUBLIC_RP_ID ?? "localhost",
   NEXT_PUBLIC_SITE_URL: before.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000",
 });
-log(`Done. IDs are in ${CONFIG_FILE}, site secrets in web/.env.local, the other keys in _private/.`);
+log(`Done. IDs are in ${CONFIG_FILE}, ${keep ? "all keys stayed the same" : "site secrets in web/.env.local, the other keys in _private/"}.`);

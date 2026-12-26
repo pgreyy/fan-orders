@@ -10,7 +10,7 @@ const ORDERS = new Set(`open_order join leave fund_deposit refund_batch record_r
   pay_postage release_postage submit_tracking confirm_parcel complete_parcel open_dispute timeout_dispute declare_default
   default_batch refund_undelivered lapse_parcel cancel_order close_order return_shipping pay_shipping propose_extension
   approve_extension claim_credit`.split(/\s+/));
-const EXCHANGE = new Set(["join_with", "postage_with", "deposit_with", "change_back"]);
+const EXCHANGE = new Set(["join_with", "postage_with", "deposit_with", "change_back", "leave_with"]);
 const MAX_FEE = 1_000_000_000n; // 100 test XLM. A join in another currency reserves about 13.
 const NOBODY = "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF";
 const no = () => new Refused("Not allowed.", 403);

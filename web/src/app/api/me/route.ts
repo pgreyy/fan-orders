@@ -31,7 +31,8 @@ export const GET = route(async () => {
   if (!address) return { person: null, unseen: 0, mine: [] };
   const [person, [{ unseen }], mine] = await Promise.all([
     personAt(address),
-    sql`select count(*)::int as unseen from news where person = ${address} and not seen`,
+    sql`select count(*)::int as unseen from news where person = ${address} and not seen
+      and not exists (select 1 from orders o where o.hidden and o.id::text = split_part(split_part(news.href, '/', 3), '#', 1) and news.href like '/orders/%')`,
     sql`select kind, thing_id from wants where person = ${address}`,
   ]);
   return { person, unseen, mine: mine.map((row) => (row.kind === "release" ? "soon" : "want") + row.thing_id) };

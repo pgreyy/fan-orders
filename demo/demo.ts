@@ -127,6 +127,7 @@ const main = await deploy(upload.value, constructorArgs({
   app_wallet: appWallet.publicKey(),
   tokens: [mock.id],
   windows: WINDOWS,
+  first_order: 1n,
 }), "deploy fan-orders");
 log(`fan-orders: ${main.id}`);
 const orders = new FanOrdersClient(net, main.id);
@@ -158,6 +159,7 @@ async function open(s: ReturnType<typeof section>, organiser: Keypair, minUnits:
       items: items.map((item) => ({ price: item.price, group_shipping: item.shipping, max_quantity: 100 })),
       min_units: minUnits,
       join_deadline: BigInt(deadline),
+      lock_deposit: WINDOWS.lock_deposit,
       ship_by: BigInt(deadline) + WINDOWS.lock_deposit + BigInt(postSeconds),
       fee_per_unit: FEE,
       max_postage: 5n * USDC,
@@ -251,15 +253,24 @@ async function runA() {
   a.result = `3 of 10 needed fans joined. All 3 got their full ${usd(PAID)} back. ${await settled(openA.id)}`;
 }
 
+/** A backer cannot cover more than 25% of a deposit. */
+async function refusesTooMuch(id: bigint, deposit: bigint) {
+  const from = backer.publicKey();
+  const refused = await net.simulate(orders.operation("fund_deposit", { order_id: id, from, amount: deposit / 4n + 1n }), "fund_deposit")
+    .then(() => "", (error: Error) => error.message);
+  check(refused.includes("BackersOverLimit"), "a backer cannot go over 25%");
+}
+
 async function runB() {
   const { id, deadline } = openB;
-  const backerBefore = await balance(backer.publicKey());
+  const [backerBefore, organiserBefore] = await balances([backer, organiserB]);
   await joinAll(b, id, fansB);
   await net.waitUntil(deadline);
   const deposit = await orders.read("deposit_needed_now", { order_id: id });
-  check(deposit === 320n * USDC, "order B deposit is 320");
-  await fund(b, id, backer, deposit / 2n, "Backer");
-  await fund(b, id, organiserB, deposit / 2n, "Organiser");
+  check(deposit === 400n * USDC, "order B deposit is 400, all of the purchase money");
+  await refusesTooMuch(id, deposit);
+  await fund(b, id, backer, deposit / 4n, "Backer");
+  await fund(b, id, organiserB, (deposit * 3n) / 4n, "Organiser");
   b.add("Receipt hash recorded", (await orders.send(organiserB, "record_receipt", { order_id: id, hash: sha256("demo receipt") })).hash);
   await confirmBox(b, id, organiserB);
   await askPostage(b, id, organiserB, fansB);
@@ -267,11 +278,14 @@ async function runB() {
   await post(b, id, organiserB, fansB.slice(10), true);
   await confirmAll(b, id, fansB);
   await close(b, id, organiserB);
-  const earned = (await balance(backer.publicKey())) - backerBefore;
-  check(earned === 8n * USDC, "backer earned 40% x 40 x 50% = 8");
+  const [backerAfter, organiserAfter] = await balances([backer, organiserB]);
+  const earned = backerAfter - backerBefore;
+  check(earned === 6n * USDC, "backer earned 60% x 40 x 25% = 6");
+  check(organiserAfter - organiserBefore === 400n * USDC + 34n * USDC + 20n * POSTAGE,
+    "organiser B has the purchase money, 34 of the fees and the postage");
   const cap = await orders.read("organiser_cap", { organiser: organiserB.publicKey() });
   check(cap === 800n * USDC, "organiser cap is now 800");
-  b.result = `All 20 parcels completed. The backer got the 160 deposit back plus ${usd(earned)}. ` +
+  b.result = `All 20 parcels completed. The backer got the 100 deposit back plus ${usd(earned)}. ` +
     `The organiser's next cap is ${usd(cap)}. ${await settled(id)}`;
 }
 
@@ -281,7 +295,7 @@ async function runC() {
   const before = await balance(disputed.publicKey());
   await joinAll(c, id, fansC);
   await net.waitUntil(deadline);
-  await fund(c, id, organiserC, 80n * USDC, "Organiser");
+  await fund(c, id, organiserC, 100n * USDC, "Organiser");
   await post(c, id, organiserC, fansC, false);
   await confirmAll(c, id, happy);
   c.add("Attestor marks the last parcel delivered",
@@ -297,7 +311,7 @@ async function runC() {
 }
 
 async function runD() {
-  const d = section("Order D: organiser from order B vanishes after 8 of 40 parcels");
+  const d = section("Order D: organiser from order B vanishes after 8 of 40 parcels, with one backer");
   const { id, deadline } = await open(d, organiserB, 40, 100, 10, [ALBUM, CARD_BOX]);
   await joinAll(d, id, fansD, 2);
   const order = await orders.read("get_order", { order_id: id });
@@ -307,15 +321,18 @@ async function runD() {
   check(order.sold[0] === 20 && order.sold[1] === 20, "20 albums and 20 card boxes");
   await net.waitUntil(deadline);
   const deposit = await orders.read("deposit_needed_now", { order_id: id });
-  check(deposit === 640n * USDC, "order D deposit is 640");
-  await fund(d, id, organiserB, deposit, "Organiser");
+  check(deposit === 800n * USDC, "order D deposit is 800");
+  const people = [backer, organiserB, appWallet], start = await balances(people);
+  await refusesTooMuch(id, deposit);
+  await fund(d, id, backer, deposit / 4n, "Backer");
+  await fund(d, id, organiserB, (deposit * 3n) / 4n, "Organiser");
   const atStart = await orders.read("guaranteed_refund_bps", { order_id: id });
   await confirmBox(d, id, organiserB);
   await askPostage(d, id, organiserB, fansD);
   await post(d, id, organiserB, fansD.slice(0, 8), true);
   await confirmAll(d, id, fansD.slice(0, 8));
   const afterEight = await orders.read("guaranteed_refund_bps", { order_id: id });
-  check(atStart === 8_000 && afterEight === 10_000, "guaranteed refund goes from 80% to 100%");
+  check(atStart === 10_000 && afterEight === 10_000, "guaranteed refund is 100% from the start");
 
   const left = fansD.slice(8);
   const before = await balances(left);
@@ -332,9 +349,14 @@ async function runD() {
   await close(d, id, left[0]);
   const record = await orders.read("organiser_record", { organiser: organiserB.publicKey() });
   check(record.defaulted, "organiser is barred from new orders");
-  d.result = `20 fans bought the ${ALBUM.name} and 20 the ${CARD_BOX.name}, 20 per fan either way. Guaranteed refund was 80% at the start and 100% after 8 parcels. Each of the other 32 fans got the full ` +
+  // The deposit paid 640 to fans. The 160 left and 2.4 of the fees go to the backer, the organiser gets none of it.
+  const [backed, organised, app] = (await balances(people)).map((x, i) => x - start[i]);
+  check(backed === -376n * (USDC / 10n), "the backer lost 37.6 of 200");
+  check(organised === 200n * USDC + 136n * (USDC / 10n) + 8n * POSTAGE, "organiser B lost the whole 600 deposit");
+  check(app === 8n * APP_FEE, "the app got the fees of 8 parcels");
+  d.result = `20 fans bought the ${ALBUM.name} and 20 the ${CARD_BOX.name}, 20 per fan either way. The deposit was 800, 200 of it from a backer, so the guaranteed refund was 100% from the start. Each of the other 32 fans got the full ` +
     `${usd(PURCHASE)} back, plus ${usd(FEE + APP_FEE)} locked fees and ${usd(POSTAGE)} unreleased postage. ` +
-    `The organiser can never open another order. ${await settled(id)}`;
+    `The backer got 162.4 of the 200 back and lost 37.6. The organiser got nothing back from a deposit of 600 and can never open another order. ${await settled(id)}`;
 }
 
 // ---- Replacing the attestor's active key ----

@@ -1,10 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { HEAD, type Tab } from "@/landing/cards";
-import { comingUp, getCurrency, openOrders, viewer, wantedThings } from "@/server/queries";
+import { comingUp, getCurrency, openOrders, viewer, waitingForBackers, wantedThings } from "@/server/queries";
 import { Card } from "@/ui/Card";
 import { Flat } from "@/ui/Flat";
+import { usd } from "@/ui/facts";
 import { Footer } from "@/ui/Footer";
+import { MiniCard } from "@/ui/MiniCard";
+import { price } from "@/ui/money";
+import { When } from "@/ui/When";
 import { AskForIt } from "./AskForIt";
 import { Filters } from "./Filters";
 
@@ -18,6 +22,7 @@ export default async function Orders({ searchParams }: { searchParams: Search })
   const [me, currency] = await Promise.all([viewer(), getCurrency()]);
   const { list, more } = tab === "open" ? await openOrders(q, most)
     : tab === "soon" ? await comingUp(q, most, me?.address) : await wantedThings(q, most, me?.address);
+  const waiting = tab === "open" && !q ? await waitingForBackers() : [];
   const query = q ? `&q=${encodeURIComponent(q)}` : "";
   return (
     <main className="page">
@@ -38,6 +43,10 @@ export default async function Orders({ searchParams }: { searchParams: Search })
           <div className="empty"><Flat id="you" /><h2>Nothing is open right now. See what&apos;s coming up.</h2><Link className="btn red" href="/orders?tab=soon">Coming up</Link></div>
         )}
         {more && <Link className="btn quiet more" scroll={false} href={`/orders?tab=${tab}${query}&n=${most + 24}`}>Load more</Link>}
+        {waiting.length > 0 && <section className="all"><h2>Waiting for backers</h2>
+          <p>These are full. Put money into the deposit and share the organiser&apos;s fee. If the organiser vanishes, you can lose everything you put in.</p>
+          <div className="grid mini">{waiting.map(({ card, most: room, until }) => (
+            <MiniCard key={card.id} o={card} line={<>{price(usd(room), currency)} still needed, until <When at={until} /></>} />))}</div></section>}
       </div>
       <Footer />
     </main>

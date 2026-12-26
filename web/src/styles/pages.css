@@ -197,3 +197,7 @@ footer{background:#0E1B4A;color:#fff;position:relative;z-index:4;overflow:hidden
  .cur .sym{display:flex;align-items:center;position:absolute;inset:0 auto 0 14px;font:700 18px var(--figtree),sans-serif;color:var(--ink);pointer-events:none}.cur.cur.cur.cur::after{right:14px;top:15px}
  .filters.filters{grid-template-columns:minmax(0,1fr) auto}.filters .tabs{grid-column:1/-1;width:100%}.filters .find{grid-column:1;grid-row:2}.filters .cur{grid-column:2;grid-row:2}
 }
+/* backing an order */
+.amounts{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:10px;margin:12px 0}dialog .amounts .btn{margin:0;padding-inline:10px}
+dialog dl{margin:16px 0}dialog dl div{display:flex;justify-content:space-between;gap:16px;padding:7px 0;border-bottom:1px solid var(--line)}dialog dd{margin:0;font-weight:600;text-align:right}
+#backers .person{display:flex}#backers .person .flat{flex:none}#backers .person>span{min-width:0;overflow-wrap:anywhere}section.all{margin-top:40px}

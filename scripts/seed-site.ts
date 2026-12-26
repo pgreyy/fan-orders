@@ -2,11 +2,11 @@
  * Fills the site with real orders made by test accounts.
  *
  * Every organiser first finishes smaller orders, because the contract limits
- * what a new organiser may hold. Safe to run again: it adds fresh open orders
- * and hides the ones an earlier run made.
+ * what a new organiser may hold. Safe to run again: it uses the same test
+ * accounts, adds fresh orders and hides the ones an earlier run made.
  *
- * `npm run seed:site -- cards-and-figure` only adds the Ember Beasts and Moon Blade
- * orders to a site that already has the rest.
+ * `npm run seed:site -- --hold` keeps the new orders hidden and the old ones on
+ * the site until `npm run seed:site -- publish` swaps them.
  *
  * Keys of the test accounts are saved in _private/, which git ignores.
  */
@@ -48,13 +48,23 @@ const sora = person("Sora", "org3");
 const dan = person("Dan", "f15");
 const yuna = person("Yuna", "f22");
 const riku = person("Riku", "f33");
-const everyone = [mina, haru, sora, dan, yuna, riku, ...fans];
+const juno = person("Juno", "f12");
+const organisers = [mina, haru, sora, dan, yuna, riku, juno];
+const everyone = [...organisers, ...fans];
 
+const made: string[] = [];
 interface Plan {
   title: string; short: string; city: string; art: string; item: number; shipping: number; fee: number; places: number; minimum: number;
 }
 
-async function open(organiser: Person, plan: Plan, joinSeconds: number, shipSeconds: number) {
+/** One at a time: orders take the next free number, so two at once would collide. */
+let turn: Promise<unknown> = Promise.resolve();
+const open = (...args: Parameters<typeof openNow>) => {
+  const mine = turn.then(() => openNow(...args));
+  turn = mine.catch(() => {});
+  return mine;
+};
+async function openNow(organiser: Person, plan: Plan, joinSeconds: number, shipSeconds: number, lockSeconds = config.windows.lock_deposit) {
   const deadline = (await net.now()) + joinSeconds;
   const { value: id } = await orders.send(organiser.key, "open_order", {
     organiser: organiser.id,
@@ -63,14 +73,16 @@ async function open(organiser: Person, plan: Plan, joinSeconds: number, shipSeco
       items: [{ price: BigInt(plan.item) * ONE, group_shipping: BigInt(plan.shipping) * ONE, max_quantity: plan.places }],
       min_units: plan.minimum,
       join_deadline: BigInt(deadline),
+      lock_deposit: BigInt(lockSeconds),
       ship_by: BigInt(deadline + shipSeconds),
       fee_per_unit: BigInt(plan.fee) * ONE,
       max_postage: 5n * ONE,
     },
   });
-  await sql`insert into orders (id, organiser, title, city, art, join_deadline, seeded)
-    values (${String(id)}, ${organiser.id}, ${plan.title}, ${plan.city}, ${plan.art}, to_timestamp(${deadline}), true)`;
+  await sql`insert into orders (id, organiser, title, city, art, join_deadline, seeded, hidden)
+    values (${String(id)}, ${organiser.id}, ${plan.title}, ${plan.city}, ${plan.art}, to_timestamp(${deadline}), true, true)`;
   await sql`insert into order_items (order_id, position, name) values (${String(id)}, 0, ${plan.short})`;
+  made.push(String(id));
   log(`${organiser.name} opened order ${id}: ${plan.title}`);
   return { id, deadline };
 }
@@ -111,6 +123,16 @@ async function finish(organiser: Person, plan: Plan, count: number) {
 async function openForReal(organiser: Person, plan: Plan, joined: number, days = 45) {
   const { id } = await open(organiser, plan, days * DAY, 40 * DAY);
   await join(id, fans.slice(0, joined));
+}
+
+/** Full, with three quarters of the deposit in it. Backers have 60 days to add the rest. */
+async function waitForBackers(organiser: Person, plan: Plan) {
+  const { id, deadline } = await open(organiser, plan, 150, 100 * DAY, 60 * DAY);
+  await join(id, fans.slice(0, plan.places));
+  await net.waitUntil(deadline);
+  const needed = await orders.read("deposit_needed_now", { order_id: id });
+  await orders.send(organiser.key, "fund_deposit", { order_id: id, from: organiser.id, amount: (needed * 3n) / 4n });
+  log(`Order ${id}: waiting for backers`);
 }
 
 async function vanish(organiser: Person, plan: Plan) {
@@ -161,60 +183,71 @@ async function listThings() {
 }
 
 const small = { places: 0, minimum: 0 };
-const beasts = { short: "Ember Beasts card box", city: "Tokyo", art: "ember", item: 36, shipping: 5, fee: 4 };
-const figure = { short: "Moon Blade figure", city: "Tokyo", art: "moon", item: 55, shipping: 7, fee: 6 };
-/** These close first, so they lead the list on the first screen. */
-const cardsAndFigure = [
-  async () => {
-    await finish(yuna, { ...beasts, ...small, title: "Ember Beasts card box, first batch" }, 12);
-    await openForReal(yuna, { ...beasts, title: "Ember Beasts card box", places: 24, minimum: 12 }, 17, 40);
-  },
-  async () => {
-    await finish(riku, { ...figure, ...small, title: "Moon Blade figure, first batch" }, 8);
-    await openForReal(riku, { ...figure, title: "Moon Blade figure", places: 16, minimum: 8 }, 9, 41);
-  },
-];
 
 await migrate(sql);
+const show = async (made: string[] | null) => {
+  // Numbers below the first one belong to an earlier contract, so they never show again.
+  await sql`update orders set hidden = true where id < ${config.firstOrder ?? 1} or (${made !== null} and seeded)`;
+  await sql`update orders set hidden = false where seeded and id >= ${config.firstOrder ?? 1} and (${made === null} or id = any(${made ?? []}::bigint[]))`;
+};
+if (process.argv.includes("publish")) {
+  await show(null);
+  log("The new orders are on the site and the old ones are hidden");
+  process.exit(0);
+}
+
 mkdirSync("_private", { recursive: true, mode: 0o700 });
 const saved = readdirSync("_private").filter((file) => file.startsWith("seed-keys-")).sort().at(-1);
-const adding = process.argv[2] === "cards-and-figure";
-if (adding) {
-  // The fans of the last full run join these too.
-  const keys = JSON.parse(readFileSync(`_private/${saved}`, "utf8")) as { name: string; secret: string }[];
-  for (const known of everyone) {
-    const found = keys.find((entry) => entry.name === known.name);
-    if (found) Object.assign(known, { key: Keypair.fromSecret(found.secret), id: Keypair.fromSecret(found.secret).publicKey() });
-  }
+const keys = saved ? JSON.parse(readFileSync(`_private/${saved}`, "utf8")) as { name: string; address: string; secret: string }[] : [];
+const onSite = new Set((await sql`select address from people where seeded`).map((row) => row.address));
+for (const known of everyone) {
+  const found = keys.find((entry) => entry.name === known.name && onSite.has(entry.address));
+  if (found) Object.assign(known, { key: Keypair.fromSecret(found.secret), id: found.address });
 }
-const fresh = adding ? [yuna, riku] : everyone;
+const fresh = everyone.filter((p) => !onSite.has(p.id));
 writeFileSync(`_private/seed-keys-${new Date().toISOString().replace(/[:.]/g, "-")}.json`,
   JSON.stringify(everyone.map(({ name, key }) => ({ name, address: key.publicKey(), secret: key.secret() })), null, 2),
   { mode: 0o600 });
 
-const earlier = adding ? [] : (await sql`select id from orders where seeded and not hidden`).map((row) => row.id);
-log(`Creating ${fresh.length} test accounts`);
-const payer = Keypair.random();
-await fund(net, payer.publicKey());
-await net.submit(payer, fresh.map((p) =>
-  Operation.createAccount({ destination: p.id, startingBalance: "150" })), "create accounts");
-for (let i = 0; i < fresh.length; i += 22) {
-  await mint(net, minter, config.tokens.USD, fresh.slice(i, i + 22).map((p) => p.id), 2_000n * ONE);
+log(`Creating ${fresh.length} test accounts, using ${everyone.length - fresh.length} again`);
+if (fresh.length) {
+  const payer = Keypair.random();
+  await fund(net, payer.publicKey());
+  await net.submit(payer, fresh.map((p) =>
+    Operation.createAccount({ destination: p.id, startingBalance: "150" })), "create accounts");
+  await sql`insert into people (address, name, look, seeded)
+    select a, n, l, true from unnest(${fresh.map((p) => p.id)}::text[], ${fresh.map((p) => p.name)}::text[],
+      ${fresh.map((p) => p.look)}::text[]) as t (a, n, l)`;
 }
-await sql`insert into people (address, name, look, seeded)
-  select a, n, l, true from unnest(${fresh.map((p) => p.id)}::text[], ${fresh.map((p) => p.name)}::text[],
-    ${fresh.map((p) => p.look)}::text[]) as t (a, n, l)`;
+for (let i = 0; i < everyone.length; i += 22) {
+  await mint(net, minter, config.tokens.USD, everyone.slice(i, i + 22).map((p) => p.id), 2_000n * ONE);
+}
 const valid = BigInt((await net.now()) + 365 * DAY);
-for (const organiser of adding ? fresh : [mina, haru, sora, dan, yuna, riku]) {
+for (const organiser of organisers) {
   await orders.send(operator, "set_id_flag", { organiser: organiser.id, valid_until: valid }, attestor);
 }
-if (!adding) await listThings();
+await listThings();
 
 const album = { short: "LUMI album", city: "Seoul", art: "album", item: 16, shipping: 4, fee: 2 };
 const box = { short: "Star Voyage card box", city: "Osaka", art: "cards", item: 44, shipping: 6, fee: 5 };
 const stick = { short: "LUMI light stick", city: "Seoul", art: "light", item: 44, shipping: 6, fee: 4 };
-await Promise.all(adding ? cardsAndFigure.map((run) => run()) : [
-  ...cardsAndFigure.map((run) => run()),
+const beasts = { short: "Ember Beasts card box", city: "Tokyo", art: "ember", item: 36, shipping: 5, fee: 4 };
+const figure = { short: "Moon Blade figure", city: "Tokyo", art: "moon", item: 55, shipping: 7, fee: 6 };
+const season = { short: "Star Voyage card box", city: "Osaka", art: "cards", item: 34, shipping: 6, fee: 4 };
+await Promise.all([
+  // These two close first, so they lead the list on the first screen.
+  (async () => {
+    await finish(yuna, { ...beasts, ...small, title: "Ember Beasts card box, first batch" }, 12);
+    await openForReal(yuna, { ...beasts, title: "Ember Beasts card box", places: 24, minimum: 12 }, 17, 40);
+  })(),
+  (async () => {
+    await finish(riku, { ...figure, ...small, title: "Moon Blade figure, first batch" }, 8);
+    await openForReal(riku, { ...figure, title: "Moon Blade figure", places: 16, minimum: 8 }, 9, 41);
+  })(),
+  (async () => {
+    await finish(juno, { ...season, ...small, title: "Star Voyage card box, autumn set" }, 12);
+    await waitForBackers(juno, { ...season, title: "Star Voyage card box, winter set", places: 24, minimum: 12 });
+  })(),
   (async () => {
     await finish(mina, { ...album, ...small, title: "LUMI, 1st mini album" }, 20);
     await openForReal(mina, { ...album, title: "LUMI, 2nd mini album", places: 40, minimum: 30 }, 39);
@@ -233,5 +266,8 @@ await Promise.all(adding ? cardsAndFigure.map((run) => run()) : [
     await vanish(dan, { ...album, short: "Tidepool single", title: "Tidepool, second single", places: 40, minimum: 30 });
   })(),
 ]);
-if (earlier.length) await sql`update orders set hidden = true where id = any(${earlier}::bigint[])`;
-log("Seed finished");
+if (process.argv.includes("--hold")) log("Seed finished. The new orders are hidden until `npm run seed:site -- publish`");
+else {
+  await show(made);
+  log("Seed finished");
+}

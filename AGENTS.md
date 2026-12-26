@@ -18,6 +18,7 @@ npm run seed:site
 
 - `dev:web` runs the site on http://localhost:3000. It needs `web/.env.local` with the variables listed in `web/.env.example`.
 - `deploy:site` deploys a new set of site contracts to testnet and writes their addresses to `web/src/config/testnet.json`.
-- `seed:site` creates the database tables, the test accounts and the starting orders. It takes about 25 minutes. Running it again makes a new set and hides the old one.
+- `seed:site` creates the database tables, the test accounts and the starting orders. It takes about 25 minutes. Running it again makes a new set and hides the old one. With `-- --hold` the new set stays hidden until `npm run seed:site -- publish`.
+- `deploy:site -- --keep` replaces only the order and exchange contracts. Test currencies, balances and keys stay.
 
 Never commit `web/.env.local` or `_private/`. They hold the test keys.

@@ -8,7 +8,7 @@ import config from "@/config/testnet.json";
 import type { Post } from "@/server/order";
 import { CurrencySelect } from "@/ui/Currency";
 import { Do, Problem, refreshOrder, useDoing } from "@/ui/Do";
-import { Parcel, Status, cancelCost, depositBack, depositNeeded, lapsed, places, usd, wholeRefunds, type FanFacts, type OrderFacts } from "@/ui/facts";
+import { Parcel, Status, cancelCost, depositBack, depositNeeded, lapsed, missed, places, usd, vanished, wholeRefunds, type FanFacts, type OrderFacts } from "@/ui/facts";
 import { Flat } from "@/ui/Flat";
 import { RATES, arrives, dollarsNote, inCurrency, payDollars, price, round, usesDollars, type Currency, type Purse } from "@/ui/money";
 import { PhotoField, type Photo } from "@/ui/PhotoField";
@@ -60,6 +60,8 @@ export function Manage({ id, title, facts: o, rows, questions, joined, purse, re
   const gone = owing.filter(({ fan }) => lapsed(fan, now, w.pay_postage));
   const deposit = depositNeeded(o.purchase, o.depositBps), owed = deposit - o.organiserDeposit - o.backerDeposit;
   const inDollars = usesDollars(purse, owed, currency);
+  /** What they can lock now so that backers can add the rest. */
+  const mostly = deposit - Math.floor(deposit / 4) - o.organiserDeposit, room = deposit - o.organiserDeposit - mostly - o.backerDeposit;
 
   const units = (text: string) => Math.min(o.maxPostage, Math.round((Number(text.replace(",", ".")) / RATES[currency]) * 1e7));
   const askPostage = async (waitingFor: () => void) => {
@@ -78,8 +80,8 @@ export function Manage({ id, title, facts: o, rows, questions, joined, purse, re
   };
 
   function next() {
+    if (vanished(o)) return <p className="lead">Took fans&apos; money and disappeared. Can&apos;t run orders any more.</p>;
     if (o.status === Status.Closed) return <p className="lead">This order is finished. Your deposit is back with you.</p>;
-    if (o.status === Status.Defaulted) return <p className="lead">Took fans&apos; money and disappeared. Can&apos;t run orders any more.</p>;
     if (o.status === Status.Refunding || o.status === Status.Refunded) return <><p className="lead">Everyone gets their whole payment back.</p>
       {o.status === Status.Refunding && <Do on={on} work={async (waitingFor) => {
         for (let i = 0; i < 40; i++) if (Number(await act("orders", "refund_batch", { order_id, limit: 10 }, { waiting: waitingFor })) === Status.Refunded) break;
@@ -88,14 +90,17 @@ export function Manage({ id, title, facts: o, rows, questions, joined, purse, re
       {o.status === Status.Refunding && about(wholeRefunds(rows.map(({ fan }) => fan)))}</>;
     if (o.status === Status.Open) {
       if (now < o.deadline) return <><p className="lead">{o.units} of {places(o)} joined. Closes <When at={o.deadline} />.</p><Share path={`/orders/${id}`} title={title} className="btn red" /></>;
-      const until = o.deadline + w.lock_deposit;
-      if (o.units < o.minimum || now >= until) return <p className="lead">{o.units < o.minimum ? "Too few fans joined." : "The time for that has passed."} Everyone can get their whole payment back.</p>;
+      const until = o.lockUntil;
+      if (missed(o, now)) return <p className="lead">{o.units < o.minimum ? "Too few fans joined." : "The time for that has passed."} Everyone can get their whole payment back.</p>;
       return <><p className="lead">Lock the deposit before <When at={until} />. Then {joined} is yours to buy with.</p><CurrencySelect />
-        <Do on={on} money={!inDollars} work={async (waitingFor) => { await pay("deposit", me!.address, id, owed, inDollars ? "USD" : currency, {}, { waiting: waitingFor }); await refreshOrder(id); }}>{inDollars ? payDollars(owed) : `Lock ${round(usd(deposit), currency)}`}</Do>
-        {inDollars && <p className="small">{dollarsNote(currency)}</p>}</>;
+        <Do on={on} money={!inDollars} work={async (waitingFor) => { await pay("deposit", me!.address, id, owed, inDollars ? "USD" : currency, {}, { waiting: waitingFor }); await refreshOrder(id); }}>{inDollars ? payDollars(owed) : `Lock ${round(usd(owed), currency)}`}</Do>
+        {inDollars && <p className="small">{dollarsNote(currency)}</p>}
+        {mostly > 0 && room > 0 && <><Do on={on} className="btn quiet" work={async (waitingFor) => { await pay("deposit", me!.address, id, mostly, usesDollars(purse, mostly, currency) ? "USD" : currency, {}, { waiting: waitingFor }); await refreshOrder(id); }}>Lock {round(usd(mostly), currency)} and let backers add {round(usd(room), currency)}</Do>
+          <p className="small">Backers share 60% of your fee, scaled by their part of the deposit. If they don&apos;t add the rest in time, you can add it yourself.</p></>}
+        {!mostly && room > 0 && <Share path={`/orders/${id}`} title={title} className="linkbtn" />}</>;
     }
-    if (!o.unsettled) { const itself = changesItself(me?.address, receive, false); return <><p className="lead">Every parcel is settled.</p><Do on={on} work={async (waitingFor) => {
-        const done = await collect(me!.address, receive, false, { waiting: waitingFor }, (hints) => act("orders", "close_order", { order_id }, hints));
+    if (!o.unsettled) { const itself = changesItself(me?.address, receive); return <><p className="lead">Every parcel is settled.</p><Do on={on} work={async (waitingFor) => {
+        const done = await collect(me!.address, receive, { waiting: waitingFor }, (hints) => act("orders", "close_order", { order_id }, hints));
         if (done.failed) say("Your deposit is back, in dollars. It couldn't be changed.");
         await refreshOrder(id);
       }}>Finish and get {itself ? arrives(Number(inCurrency(BigInt(depositBack(o)), receive)), receive) : cash(depositBack(o))} back</Do>

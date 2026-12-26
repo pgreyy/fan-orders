@@ -7,7 +7,7 @@ import { useSession } from "@/client/session";
 import config from "@/config/testnet.json";
 import { left } from "@/landing/cards";
 import { Do, Problem, useDoing } from "@/ui/Do";
-import { depositBpsFor, depositNeeded, quote, usd, type RecordFacts } from "@/ui/facts";
+import { LADDER, depositBpsFor, depositNeeded, quote, usd, type RecordFacts } from "@/ui/facts";
 import { Flat } from "@/ui/Flat";
 import { atLeast, price, round } from "@/ui/money";
 import { PhotoField, type Photo } from "@/ui/PhotoField";
@@ -15,13 +15,15 @@ import { Share } from "@/ui/Share";
 import { day } from "@/ui/when";
 
 interface Item { name: string; price: string; shipping: string; max: string }
-interface Form { minimum: string; closes: string; posts: string; fee: string; postage: string; rows: Item[] }
+interface Form { minimum: string; closes: string; posts: string; fee: string; postage: string; lock?: string; rows: Item[] }
 const EMPTY: Item = { name: "", price: "", shipping: "", max: "" };
 const units = (text: string) => Math.round((Number(text.replace(",", ".")) || 0) * 1e7);
 const whole = (text: string) => Math.max(0, Math.floor(Number(text) || 0));
 /** The value a date and time field wants, in the visitor's own time. */
 const local = (ms: number) => new Date(ms - new Date(ms).getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
 const DAY = 86_400_000;
+/** How long the deposit may take, in seconds. The first one is the shortest the contract takes. */
+const LOCKS = (shortest: number): [number, string][] => [[shortest, `${shortest / 60} minutes`], ...[3, 14, 30, 45, 60].map((days): [number, string] => [days * 86_400, `${days} days`])];
 
 export function StartForm({ record, lockDeposit, from, draft }: {
   record: RecordFacts | null; lockDeposit: number;
@@ -33,6 +35,7 @@ export function StartForm({ record, lockDeposit, from, draft }: {
   const [photos, setPhotos] = useState<Photo[]>(draft?.photos ?? []);
   const [items, setItems] = useState<Item[]>(draft?.form?.rows ?? [EMPTY]);
   const [minimum, setMinimum] = useState(draft?.form?.minimum ?? ""), [fee, setFee] = useState(draft?.form?.fee ?? ""), [postage, setPostage] = useState(draft?.form?.postage ?? "");
+  const [lock, setLock] = useState(Number(draft?.form?.lock) || lockDeposit);
   const [closes, setCloses] = useState(""), [posts, setPosts] = useState("");
   const [later, setLater] = useState(false), [opens, setOpens] = useState("");
   const [today, setToday] = useState(0), [opened, setOpened] = useState<string | null>(null), [live, setLive] = useState<string | null>(null);
@@ -54,20 +57,20 @@ export function StartForm({ record, lockDeposit, from, draft }: {
     : items.some((item) => !item.name.trim()) ? "Give every item a name." : terms.items.some((item) => !item.price || !item.max) ? "Every item needs a price and a number."
     : !least || least > spots ? "The minimum has to be between 1 and the number you can get."
     : !later && !(closing * 1000 > today && closing * 1000 <= today + 60 * DAY) ? "Pick a closing date in the next 60 days."
-    : !later && !(posting > closing + lockDeposit && posting <= closing + 180 * 86_400) ? "The posting date has to be up to 180 days after closing."
+    : !later && !(posting > closing + lock && posting <= closing + 180 * 86_400) ? "The posting date has to come after the time to lock the deposit, and at most 180 days after closing."
     : tooMuch ? "Your fee can be at most 15%." : over ? "over" : later && !(new Date(`${opens}T00:00:00Z`).getTime() > today) ? "Pick an opening date after today." : null;
 
   const page = () => ({ title, city, link: link.trim() || null, photos: photos.map((photo) => photo.path), items: items.map((item) => item.name), wanted: from?.wanted, release: from?.release });
   const open = async (waiting: () => void) => {
     if (later) {
-      await api("/api/releases", "POST", { ...page(), opens, form: { minimum, closes, posts, fee, postage, rows: items } });
+      await api("/api/releases", "POST", { ...page(), opens, form: { minimum, closes, posts, fee, postage, lock: String(lock), rows: items } });
       router.push("/orders?tab=soon");
       return;
     }
     let id = opened;
     if (!id) {
       const made = await act("orders", "open_order", { organiser: me!.address, terms: {
-        token: config.tokens.USD, min_units: least, join_deadline: BigInt(closing), ship_by: BigInt(posting),
+        token: config.tokens.USD, min_units: least, join_deadline: BigInt(closing), lock_deposit: BigInt(lock), ship_by: BigInt(posting),
         items: terms.items.map((item) => ({ price: BigInt(item.price), group_shipping: BigInt(item.shipping), max_quantity: item.max })),
         fee_per_unit: BigInt(terms.fee), max_postage: BigInt(units(postage)),
       } }, { waiting });
@@ -123,8 +126,11 @@ export function StartForm({ record, lockDeposit, from, draft }: {
         <section className="panel"><h2>Your deposit</h2>
           {purchase > 0 && !over && <p className="lead">Fans will pay you {big(purchase)}. You lock {big(deposit)} first. It comes back when the parcels arrive.</p>}
           {over && <p className="problem">You can run up to {big(cap)} at a time for now. It grows to twice your biggest finished order.</p>}
-          <ul className="ladder">{[[0, "80%", "first 10 orders"], [10, "70%", "after 10 orders"], [20, "60%", "after 20 orders"]].map(([, percent, words], i) => (
-            <li key={i} className={bps === [8_000, 7_000, 6_000][i] ? "now" : ""}><b>{percent}</b>{words}</li>))}</ul>
+          <ul className="ladder">{LADDER.map((step) => (
+            <li key={step.from} className={bps === step.bps ? "now" : ""}><b>{step.bps / 100}%</b>{step.from ? `after ${step.from} orders` : "first 10 orders"}</li>))}</ul>
+          <label>Time to lock it after closing<select className="field" value={lock} onChange={(e) => setLock(Number(e.target.value))}>
+            {LOCKS(lockDeposit).map(([seconds, words]) => <option key={seconds} value={seconds}>{words}</option>)}</select></label>
+          <p className="small">Backers can put in up to a quarter for you and share part of your fee. Pick a longer time if you want them. If the deposit isn&apos;t complete by then, fans get everything back.</p>
         </section>
         <section className="panel"><h2>When does it open?</h2>
           <fieldset className="seg tabs two" aria-label="When does it open?">
@@ -140,7 +146,7 @@ export function StartForm({ record, lockDeposit, from, draft }: {
       </div>
       <aside className="preview"><article className="o tall"><div className="pic portrait"><Flat id={from?.art} photo={photos[0]?.url} /></div>
         <h3>{title || "Your order"}</h3><p>{later ? `From ${city || "Seoul"}${opens ? `. Opens ${day(new Date(opens).getTime() / 1000)}` : ""}` : `From ${city || "Seoul"}${spots ? `. ${left(spots)} of ${spots}` : ""}`}</p>
-        {one.purchase > 0 && <div className="price"><b>{show(one.total)}</b><span>{atLeast(usd(Math.floor((one.purchase * bps) / 10_000) + one.fee + one.appFee), currency)}</span></div>}</article></aside>
+        {one.purchase > 0 && <div className="price"><b>{show(one.total)}</b><span>{atLeast(usd(Math.floor((one.purchase * bps) / 10_000) + one.fee + one.appFee), usd(one.total), "the organiser", currency)}</span></div>}</article></aside>
     </div>
   );
 }

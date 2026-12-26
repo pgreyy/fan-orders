@@ -57,6 +57,7 @@ fn setup() -> Setup {
             Address::generate(&env),
             vec![&env, token.clone()],
             Windows::standard(),
+            1u64,
         ),
     );
     env.mock_all_auths();

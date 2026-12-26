@@ -12,6 +12,7 @@ import { Footer } from "@/ui/Footer";
 import { price } from "@/ui/money";
 import { Steps } from "@/ui/Steps";
 import { TheBox } from "@/ui/TheBox";
+import { Backers } from "../Backers";
 import { ItsMe } from "./ItsMe";
 import { Manage, type Row } from "./Manage";
 
@@ -56,6 +57,7 @@ export default async function ManagePage({ params }: { params: Promise<{ id: str
           purse={purse} receive={person?.receive ?? "USD"} joined={price(usd(facts.purchase), currency)} serverNow={Math.floor(Date.now() / 1000)}>
           <TheBox facts={facts} name={order.organiser.name} voice={order.voice} currency={currency} />
           <Steps facts={facts} now={Math.floor(Date.now() / 1000)} />
+          <Backers facts={facts} backers={order.backers} name={order.organiser.name} currency={currency} now={Math.floor(Date.now() / 1000)} />
         </Manage>
       </div>
       <Footer />

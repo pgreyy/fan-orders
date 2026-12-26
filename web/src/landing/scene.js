@@ -138,18 +138,18 @@ const CLEAR=new T.Color('#D8F0FF'), GOLD=new T.Color('#FFD24A'), tmp=new T.Color
 const HERO=0,ALONE=1,MINA=2,CROWD=3,LOCK=4,BOX=5,HAPPY=6,LEAVE=7,PAY=8,ORGS=9,ORDERS=10,CTA=11,X={orgs:70,orders:140,cta:210};
 
 /* ---------- cast ---------- */
-const MX=0,MZ=1.5, BW=.62,BD=.56,BH=.6,TOP=.74; // TOP: height of the clear box she stands on
+const MX=0,MZ=1.5, BW=.5,BD=.56,BH=.6,TOP=.74; // TOP: height of the clear box she stands on
 const mina=stand('mina',MX,MZ,{s:1.18,y:.17}), you=stand('you',3.7,MZ+.1,{s:1.06});
 const fans=[...Array(39)].map((_,i)=>stand('f'+i,0,0,{ry:((i*37)%11-5)*.018}));
 const parcels=[...Array(40)].map(()=>stand('parcel',0,0,{s:.46,y:.1,ps:1}));
 const album=stand('album',0,0,{s:.62,y:.1,ps:1}), postage=stand('parcel',0,0,{s:1.12}), bigBox=stand('parcel',0,0,{s:1.5});
-const trio=[['mina',8],['org2',7],['org3',6]].map(([id,n],i)=>stand(id,X.orgs,0,{s:1.1,y:n*.2,base:false,n,i}));
+const trio=[['mina',10],['org2',8.5],['org3',7]].map(([id,n],i)=>stand(id,X.orgs,0,{s:1.1,y:n*.2,base:false,n,i}));
 const goods=['album','cards','light'].map((id,i)=>stand(id,X.orders,0,{s:1.1,i}));
 const eager=[[3,11],[8,2],[5,20]].flatMap(([a,b],i)=>[stand('f'+a,0,-2.6,{s:.86,i,d:-1.55}),stand('f'+b,0,-2.9,{s:.86,i,d:1.55})]); // fans waiting around an empty stand
 const held=[['cards',2],['light',5],['cards',14],['light',12]].map(([id,f])=>stand(id,0,0,{s:.36,y:1.02,base:false,f}));
 const me=stand('you',X.cta,0,{s:1.5,y:.86,base:false}), guests=[0,1,5,3,8,2,4,6].map((f,i)=>stand('f'+f,X.cta+(i-3.5)*3.1+(i%2)*.5,-4.6-(i%3)*1.5,{ry:.02*(i%3-1)})), bird=stand('bird',X.cta+3.7,1,{s:.72});
 const bases=batch(slab,stands.length+1,0,[1.74,.94,.16]), box=new T.BoxGeometry(1,1,1).translate(0,.5,0);
-const blocks=batch(box,32,1,[1,1,1]), slabs=batch(box,21,1,[1,1,1]);
+const blocks=batch(box,40,1,[1,1,1]), slabs=batch(box,26,1,[1,1,1]);
 /* the clear box that locks the deposit in, and its padlock */
 const vault=new T.Mesh(box,mat(`varying vec2 u;varying vec3 n;varying vec3 w;void main(){u=uv;n=normal;w=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}`,
 `uniform float uA;varying vec2 u;varying vec3 n;varying vec3 w;void main(){vec2 s=abs(n.y)>.5?vec2(5.3,2.56):abs(n.x)>.5?vec2(2.56,.74):vec2(5.3,.74);vec2 e=min(u,1.-u)*s;float r=1.-smoothstep(.0,.07,min(e.x,e.y));
@@ -237,14 +237,14 @@ function layout(){
   if(!tall){
     const col=document.querySelector('.olist').offsetWidth/w*2*Math.tan(14*Math.PI/180)*27*a/3*1.012;goods.forEach(g=>g.x=X.orders+(g.i-1)*col);eager.forEach(g=>g.x=X.orders+(g.i-1)*col+g.d);const ht=(document.querySelector('#hits').getBoundingClientRect().bottom+scrollY)/h;
     keys=[K([0,6.4,Math.max(23*f,13.5/(1-ht))],[0,2.1,-1],0,-(ht*.5+.015)),K([out.x+1,4.9,out.z+18*f],[out.x+.7,2,out.z],side,0),K([4,6,24*f],[3.9,2,1.8],side,0),K([2,12.5,30*f],[1.5,.6,-3.2],side*.85,0),K([-2,5.6,19*f],[.3,2.55,.7],side,0),
-      K([-3,5.8,19*f],[-1.5,2.4,.6],side,0),K([0,10.5,26*f],[0,1.3,-2.6],side*.85,0),K([-2.5,6.6,18*f],[.3,2.1,-1],side,0),K([0,16.5,29*f],[0,0,-4],side*.85,-.02),K([X.orgs+1.5,5.4,24*f],[X.orgs,2.6,0],side*.86,0),K([X.orders,4.2,27],[X.orders,2.2,0],0,.045),K([X.cta-2.6,5,19.5*f],[X.cta+.2,3.75,0],side,0)];
+      K([-3,5.8,19*f],[-1.5,2.4,.6],side,0),K([0,10.5,26*f],[0,1.3,-2.6],side*.85,0),K([-2.5,6.6,18*f],[.3,2.1,-1],side,0),K([0,16.5,29*f],[0,0,-4],side*.85,-.02),K([X.orgs+1.5,5.6,25*f],[X.orgs,2.8,0],side*.86,0),K([X.orders,4.2,27],[X.orders,2.2,0],0,.045),K([X.cta-2.6,5,19.5*f],[X.cta+.2,3.75,0],side,0)];
   }else{
     goods.forEach(g=>g.x=X.orders+(g.i-1)*3.5);eager.forEach(g=>g.x=X.orders+(g.i-1)*3.5+g.d*.62);
     const top=(document.querySelector('#hits').getBoundingClientRect().bottom+scrollY)/h;
     // put the scene in the space that the card leaves free: ty = tallness it needs, wx = width it needs
     const F=(n,d,t,ty,wx,more=0)=>{const bar=68/h,free=clamp(1-(cardH(n)+more+30)/h-bar,.22,1),D=Math.max(ty/(2*Math.tan(14*Math.PI/180)*free*.86),wx/(2*Math.tan(14*Math.PI/180)*a)),u=V(...d).normalize().multiplyScalar(D);return K([t[0]+u.x,t[1]+u.y,t[2]+u.z],t,0,.5-bar-free/2)};
     keys=[K([-1,7.6,Math.min(46,15.6/(1-top))],[.2,1.8,-2],0,-top/2),F(1,[.03,.2,1],[out.x,2.1,out.z],5.4,8.4),F(2,[.03,.2,1],[-1.4,2.4,2],6,8.4),F(2,[0,.55,1],[0,0,-8],14.5,12.5),F(4,[-.08,.2,1],[.3,2.6,.6],7,8.2),
-      F(5,[-.08,.2,1],[-1.4,3,.6],8,9.4),F(5,[0,.42,1],[0,.4,-6],12,12),F(7,[.02,.2,1],[.7,2.6,0],7,9.4),F(7,[0,.55,1],[0,0,-7.5],14.5,12.5,$('pay').classList.contains('on')?0:100),F(9,[0,.12,1],[X.orgs,2.8,0],7.6,11.6),F(10,[0,.1,1],[X.orders,2.3,0],6,10.8),F(11,[-.1,.12,1],[X.cta,3.7,0],8.6,6)];
+      F(5,[-.08,.2,1],[-1.4,3,.6],8,9.4),F(5,[0,.42,1],[0,.4,-6],12,12),F(7,[.02,.2,1],[.7,2.6,0],7,9.4),F(7,[0,.55,1],[0,0,-7.5],14.5,12.5,$('pay').classList.contains('on')?0:100),F(9,[0,.12,1],[X.orgs,3,0],8,11.6),F(10,[0,.1,1],[X.orders,2.3,0],6,10.8),F(11,[-.1,.12,1],[X.cta,3.7,0],8.6,6)];
   }
   if(phone)keys[0]=groupKey(K);
   dirty=true;
@@ -258,12 +258,12 @@ const tags=[
  {e:tag('The postage'),at:()=>V(postage.x,3.1,postage.z),on:s=>span(ALONE,ALONE,s)},
  {e:tag('Mina, organiser'),at:()=>V(MX,mina.y+5.4,MZ),on:s=>span(MINA,MINA,s)},
  {e:tag('You'),you:1,at:()=>V(you.x,5.3+you.lift,you.z),on:s=>span(CROWD,CROWD+.1,s)},
- {e:tag('$640 locked'),at:()=>V(MX,-.35,MZ+1.9),on:s=>span(LOCK,LOCK,s)},
+ {e:tag('$800 locked'),at:()=>V(MX,-.35,MZ+1.9),on:s=>span(LOCK,LOCK,s)},
  {e:tag('40 albums, one box'),at:()=>V(bigBox.x,4.5,bigBox.z),on:s=>span(BOX,BOX+.1,s)},
- {e:tag('$640 back, $80 earned'),at:()=>V(MX,-.35,MZ+1.9),on:s=>span(HAPPY,HAPPY,s)},
+ {e:tag('$800 back, $80 earned'),at:()=>V(MX,-.35,MZ+1.9),on:s=>span(HAPPY,HAPPY,s)},
  {e:tag('8 of 40 have their album'),at:()=>V(MX,-.35,MZ+1.9),on:s=>span(LEAVE-.1,LEAVE,s)},
  {e:tag('$20 each'),at:()=>V(you.sx,-.35,you.sz+1.6),on:s=>span(PAY-.05,PAY,s)},
- ...trio.map((t,i)=>({e:tag(['<b>80%</b>first 10 orders','<b>70%</b>after 10 orders','<b>60%</b>after 20 orders'][i]),at:()=>V(t.x,-.25,1.5),on:s=>span(ORGS,ORGS,s)}))];
+ ...trio.map((t,i)=>({e:tag(['<b>100%</b>first 10 orders','<b>85%</b>after 10 orders','<b>70%</b>after 20 orders'][i]),at:()=>V(t.x,-.25,1.5),on:s=>span(ORGS,ORGS,s)}))];
 let joinT=1;stop.push(()=>tags.forEach(g=>g.e.remove()));
 
 
@@ -318,14 +318,15 @@ function frame(s,t,dt){
   parcels.forEach((p,j)=>{const a=ss(5.36+j*.006,5.62+j*.006,s),back=j<8?0:ss(6.2+j*.004,6.42+j*.004,s);p.dx=(bigBox.x-p.x)*(1-a);p.dz=(bigBox.z-p.z)*(1-a);p.lift=Math.sin(a*Math.PI)*4.5+(1-a)*.6+back*back*9;p.show=a>.01&&back<.99?1:0});
   // the deposit
   const wait=[...fans.slice(8),you];
-  for(let b=0;b<32;b++){const c=b%8,r=b>>3,x0=MX+(c-3.5)*BW,z0=MZ+(r-1.5)*BD,to=wait[b],d=.25*(b*7%32)/32,k=ss(7.46+d,7.8+d*.8,s);
-    const a0=((b*11)%32)/32, up=s<4?Math.pow(1-ss(a0*.45,.55+a0*.45,dep),2)*9:0, on=dep>a0*.45+.001?1:0;
-    blocks.set(b,lerp(x0,to.x,k),.03+Math.sin(k*Math.PI)*(2.2+b%5*.35)+up,lerp(z0,to.z+.86,k),(BW-.02)*on||.0001,BH*on||.0001,(BD-.02)*on||.0001,GOLD,on?.96:0,k*Math.PI*2*(b%2?1:-1));to.tint=ss(.92,1,k)}
+  // forty blocks of $20: 32 go to the fans still waiting, the 8 for albums that arrived stay
+  for(let b=0;b<40;b++){const c=b%10,r=b/10|0,x0=MX+(c-4.5)*BW,z0=MZ+(r-1.5)*BD,to=wait[b]||{x:x0,z:z0-.86},d=.25*(b*7%32)/32,k=wait[b]?ss(7.46+d,7.8+d*.8,s):0;
+    const a0=((b*11)%40)/40, up=s<4?Math.pow(1-ss(a0*.45,.55+a0*.45,dep),2)*9:0, on=dep>a0*.45+.001?1:0;
+    blocks.set(b,lerp(x0,to.x,k),.03+Math.sin(k*Math.PI)*(2.2+b%5*.35)+up,lerp(z0,to.z+.86,k),(BW-.02)*on||.0001,BH*on||.0001,(BD-.02)*on||.0001,GOLD,on?.96:0,k*Math.PI*2*(b%2?1:-1));if(wait[b])to.tint=ss(.92,1,k)}
   blocks.done();
   if(s>5.72&&s<6.2){if(!cheer){cheer=true;burst(MX,3,MZ+1)}}else if(s<5.5||s>6.4)cheer=false;
   $('pay').classList.toggle('on',s>7.5);
 
-  let j=0;trio.forEach(o=>{for(let k=0;k<o.n;k++)slabs.set(j++,o.x,k*.2,0,tall?2.9:3.1,.185,1.5,GOLD,.9)});slabs.done();
+  let j=0;trio.forEach(o=>{for(let k=0;k<o.n;k++){const part=Math.min(1,o.n-k);slabs.set(j++,o.x,k*.2,0,tall?2.9:3.1,.2*part-.015,1.5,GOLD,.9)}});slabs.done();
 
   // the orders stop: open = on its base, coming up = hovering over it, wanted = clear and empty with fans waiting
   tabT=calm?1:clamp(tabT+dt/.55);goods.forEach(o=>{const v=clamp(tabT*1.5-o.i*.25),soon=tab==='soon'?1:0;o.y=.1+soon*(.5+(calm?0:Math.sin(t*1.6+o.i*1.3)*.1));o.lift=0;o.dy=Math.pow(1-v,2)*7;o.show=LIST[tab][o.i]?1:0});

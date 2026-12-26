@@ -19,3 +19,5 @@ export async function giveTestMoney(to: string, currency: Currency) {
 export const passIdCheck = async (organiser: string) =>
   contract.send(operator(), "set_id_flag", { organiser, valid_until: BigInt(await net.now()) + 365n * 86_400n }, attestor());
 export const confirmBox = (id: string) => contract.send(operator(), "confirm_box", { order_id: BigInt(id) }, attestor());
+/** Anyone may do this once every parcel is settled. It can only pay the owners of the deposit. */
+export const finishOrder = (id: string) => contract.send(operator(), "close_order", { order_id: BigInt(id) });

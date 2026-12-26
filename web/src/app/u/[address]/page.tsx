@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { getOrders, getRecord } from "@/server/chain";
 import { sql } from "@/server/db";
 import { getCurrency, listed, personAt } from "@/server/queries";
-import { Status, depositBpsFor, usd } from "@/ui/facts";
+import { Status, depositBpsFor, usd, vanished } from "@/ui/facts";
 import { Flat } from "@/ui/Flat";
 import { Footer } from "@/ui/Footer";
 import { round } from "@/ui/money";
@@ -25,7 +25,7 @@ export default async function Profile({ params }: Params) {
   if (!person) notFound();
   const [record, currency, rows] = await Promise.all([getRecord(person.address), getCurrency(), sql`
     select o.*, i.name as short from orders o left join order_items i on i.order_id = o.id and i.position = 0
-    where o.organiser = ${person.address} order by o.id desc`]);
+    where o.organiser = ${person.address} and not o.hidden order by o.id desc`]);
   const facts = await getOrders(rows.map((row) => String(row.id)));
   const list = rows.flatMap((row) => { const o = facts.get(String(row.id)); return o ? [{ card: listed(row, o), facts: o }] : []; });
   const runs = list.length > 0 || record.idUntil > 0;
@@ -44,11 +44,11 @@ export default async function Profile({ params }: Params) {
           </dl>}
         </div>
         {list.length > 0 && <section className="all"><h2>Orders</h2><div className="grid mini">
-          {list.map(({ card, facts: o }) => <MiniCard key={card.id} o={card} line={LINE(o.status, o.units, card.of!)} bad={o.status === Status.Defaulted} />)}</div></section>}
+          {list.map(({ card, facts: o }) => <MiniCard key={card.id} o={card} line={vanished(o) ? "Paid from the deposit" : LINE(o.status, o.units, card.of!)} bad={vanished(o)} />)}</div></section>}
       </div>
       <Footer />
     </main>
   );
 }
 const LINE = (status: number, units: number, of: number) => status === Status.Open ? `${units} of ${of} joined`
-  : status === Status.Active ? "On the way" : status === Status.Closed ? "Everyone has theirs" : status === Status.Defaulted ? "Paid from the deposit" : "Refunded in full";
+  : status === Status.Active ? "On the way" : status === Status.Closed ? "Everyone has theirs" : "Refunded in full";
