@@ -29,7 +29,7 @@ export const personAt = cache(async (address: string): Promise<(Person & { since
  */
 export const viewer = cache(async (): Promise<Person | null> => {
   const hint = (await cookies()).get("kachee-person")?.value;
-  const address = (await signedIn()) ?? (hint && /^C[A-Z2-7]{55}$/.test(hint) ? hint : null);
+  const address = (await signedIn()) ?? (hint && /^[CG][A-Z2-7]{55}$/.test(hint) ? hint : null);
   return address ? personAt(address) : null;
 });
 

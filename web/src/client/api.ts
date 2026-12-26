@@ -1,5 +1,6 @@
 "use client";
 import { startAuthentication } from "@simplewebauthn/browser";
+import { usesGoogle } from "./who";
 
 /** A sentence that can be shown to a person as it is. */
 export class Say extends Error {}
@@ -25,9 +26,10 @@ async function send(path: string, method: string, body?: unknown) {
 }
 
 let proving: Promise<unknown> | undefined;
-/** Asks for the fingerprint once and lets the server check it against the account's own key. */
+/** Google users show their login again. Everyone else is asked for the fingerprint once, and we let the server check it against the account's own key. */
 export function proveItsMe(): Promise<unknown> {
   return proving ??= (async () => {
+    if (usesGoogle()) return (await import("./google")).renew();
     const { status, data } = await send("/api/session", "POST");
     if (status !== 200) throw new Say(data.error ?? FAILED);
     const { accountId, credentialId } = await (await import("./account")).known();

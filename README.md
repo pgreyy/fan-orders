@@ -8,7 +8,7 @@ Group orders for fans, with a deposit from the organiser. Live at [kachee.greyy.
 - The organiser locks a deposit before touching the fans' money: 80%, then 70% after 10 completed orders and 60% after 20.
 - If the organiser disappears, the fans who are still waiting are paid from that deposit.
 - Every order shows the least a fan gets back, before they join.
-- Fans sign up with a fingerprint, face or screen lock and pay in their own test currency.
+- Fans sign up with Google, or with a fingerprint, face or screen lock, and pay in their own test currency.
 
 **Testnet only. Unaudited. Do not use it with real money.** The site uses test money and fixed test exchange rates. The starting orders were made by test accounts, with real transactions on Stellar testnet. The ID check and the box check are automatic in this version, so they prove nothing about a person or a parcel.
 
@@ -18,8 +18,9 @@ Group orders for fans, with a deposit from the organiser. Live at [kachee.greyy.
 |---|---|
 | [fan-orders](contracts/fan-orders) contract | Holds every payment and deposit and applies the refund rules. No admin can withdraw from it. |
 | Fingerprint, face or screen lock accounts | Each person gets a smart account controlled by a passkey, made with the [Smart Account Kit](https://github.com/stellar/smart-account-kit). There is no seed phrase. |
-| Sponsored fees | The site sends signed calls through [OpenZeppelin Channels](https://docs.openzeppelin.com/relayer/guides/stellar-channels-guide), which pays the network fee, so nobody needs XLM. The relay route only accepts new accounts and calls to the two Kachee contracts. |
-| [exchange](contracts/exchange) contract | Swaps test naira, euros, pounds, pesos or reais for test dollars and joins the order in the same transaction, with one fingerprint, face or screen lock check. Refunds arrive in test dollars. |
+| Google accounts | People who log in with Google get a normal Stellar account. [Privy](https://www.privy.io) holds its key, and only the person's own login can sign with it. The site checks Privy's login token on its server and shows the exact amount before money moves. |
+| Sponsored fees | The site sends signed calls through [OpenZeppelin Channels](https://docs.openzeppelin.com/relayer/guides/stellar-channels-guide), which pays the network fee, so nobody needs XLM. The relay route only accepts new passkey accounts and calls to the two Kachee contracts, signed by a contract account or by a Google user's account that the site made. |
+| [exchange](contracts/exchange) contract | Swaps test naira, euros, pounds, pesos, reais, won or yen for test dollars and joins the order in the same transaction, with one fingerprint, face or screen lock check, or one confirm step for Google accounts. Refunds arrive in test dollars. |
 | [control-account](contracts/control-account) contracts | Hold post-quantum ML-DSA-65 keys for the attestor and the resolver. |
 
 The contract addresses the site uses are in [web/src/config/testnet.json](web/src/config/testnet.json).
@@ -155,6 +156,7 @@ If the token refuses a payment to one account, the amount is kept as a credit th
 - The exchange uses fixed rates and test tokens that the site hands out for free. It is not a market.
 - The website shows contract data. Photos, updates, questions, names and delivery addresses live in its database, and addresses are encrypted there.
 - A passkey is tied to this site's address and to the device or password manager that keeps it. Kachee has no way to recover a lost one.
+- Privy holds the keys for Google accounts. Someone who loses their Google account, or whose Google account is taken over, loses control of that Kachee account too.
 - An organiser could build a fake record with their own buyer accounts, which raises their cap and lowers their deposit.
 - The contract cannot check that a tracking hash belongs to a real parcel. A false one delays the refund until the attestor rejects it, the fan can open a dispute, or 90 days pass.
 - The guaranteed refund can be below 100%. If nothing is posted, an 80% deposit returns 80% of purchase money plus the locked fees.

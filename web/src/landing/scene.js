@@ -389,14 +389,16 @@ const setLook=i=>{const L=LOOKS[group];look=(i+L.length)%L.length;view.setLook(L
 const setName=n=>{name=n.trim();view.setName()};
 const made=yes=>{$('make').hidden=yes;$('made').hidden=!yes;$('hi').textContent=name?`You're in, ${name}`:"You're in"};
 const wear=p=>{group='all';look=Math.max(0,LOOKS.all.indexOf(p.look));document.querySelector('[name=group][value=all]').checked=true;$('name').value=p.name;setLook(look);setName(p.name)};
-const label=()=>{const b=$('sign');b.disabled=!data.passkeys&&!person;b.textContent=person?'Save my stand':data.passkeys?'Sign up':"This browser can't sign you up. Open Kachee in Chrome or Safari on your phone.";$('how').hidden=!!person||!data.passkeys;$('already').hidden=!!person||!data.passkeys};
+const face={sign:$('sign').innerHTML,google:$('google').innerHTML};
+const label=()=>{const b=$('sign'),g=$('google'),a=$('already');a.textContent='Already signed up? Log in';a.disabled=b.disabled=g.disabled=false;b.className=person?'btn red':'btn line';if(person)b.textContent='Save my stand';else b.innerHTML=face.sign;g.innerHTML=face.google;b.hidden=!person&&!data.passkeys;g.hidden=a.hidden=!!person};
 const done=()=>{hop=0;made(true);label();$('toOrders').focus({preventScroll:true});view.cheer();refit();const f=after;after=null;f?.()};
 const busy=async(b,f)=>{b.disabled=true;b.innerHTML=WORK;let p=null;try{p=await f()}catch(e){say(e.message)}if(dead)return;label();if(p){person=p;wear(p);done()}};
 document.querySelectorAll('[name=group]').forEach(b=>on(b,'change',()=>{group=b.value;setLook(0)}));
 on($('prev'),'click',()=>setLook(look-1));on($('next'),'click',()=>setLook(look+1));
 on($('name'),'input',e=>setName(e.target.value));
-on($('make'),'submit',e=>{e.preventDefault();if(!name){$('name').focus();return}const me={look:LOOKS[group][look],name};busy($('sign'),()=>person?data.save(me):data.signUp(me))});
-on($('already'),'click',()=>busy($('sign'),data.signIn));
+on($('make'),'submit',e=>{e.preventDefault();if(!name){$('name').focus();return}const me={look:LOOKS[group][look],name};if(e.submitter===$('google')){$('google').disabled=true;$('google').innerHTML=WORK;data.google(me);return}busy($('sign'),()=>person?data.save(me):data.signUp(me))});
+on($('already'),'click',()=>busy($('already'),data.signIn));
+on(window,'pageshow',e=>{if(e.persisted)label()});
 on($('again'),'click',()=>{made(false);label();refit()});
 
 /* ---------- ask Mina: the answer sits beside her, or under the question on a phone ---------- */

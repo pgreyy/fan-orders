@@ -1,11 +1,14 @@
 "use client";
-import { Account, Contract, Operation, TransactionBuilder, rpc, scValToNative, xdr } from "@stellar/stellar-sdk";
+import { Account, Address, Contract, Operation, TransactionBuilder, rpc, scValToNative, xdr } from "@stellar/stellar-sdk";
 import type { SmartAccountKit } from "smart-account-kit";
 import { Client as OrdersBindings } from "../../../client/src/bindings";
 import { Client as ExchangeBindings } from "../../../client/src/exchange-bindings";
 import config from "../config/testnet.json";
 import { Cancelled, Say, orCancelled } from "./api";
+import { confirmMoney } from "./Confirm";
 import { NOTHING_MOVED, explain } from "./errors";
+import { movesOf } from "./moves";
+import { person, usesGoogle } from "./who";
 
 const NOBODY = "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF";
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -97,7 +100,7 @@ async function simulate(op: xdr.Operation) {
 }
 
 export async function balance(currency: keyof typeof config.tokens, address: string): Promise<bigint> {
-  const { result } = await simulate(new Contract(config.tokens[currency]).call("balance", xdr.ScVal.scvAddress(new Contract(address).address().toScAddress())));
+  const { result } = await simulate(new Contract(config.tokens[currency]).call("balance", new Address(address).toScVal()));
   if (rpc.Api.isSimulationError(result)) throw new Error(result.error);
   return scValToNative(result.result!.retval) as bigint;
 }
@@ -112,9 +115,10 @@ const invocations = (node: xdr.SorobanAuthorizedInvocation): number =>
 
 export interface Hints { waiting?: () => void; at?: string; short?: () => Promise<string | undefined> }
 
-/** Calls one of our contracts for this person: one fingerprint, then waits until it is certain. */
+/** Calls one of our contracts for this person: one fingerprint, or one confirm step for Google users, then waits until it is certain. */
 export async function act(on: keyof typeof specs, name: string, args: object, hints: Hints = {}): Promise<unknown> {
-  let func: xdr.HostFunction, entries: xdr.SorobanAuthorizationEntry[];
+  const google = usesGoogle();
+  let func: xdr.HostFunction, entries: xdr.SorobanAuthorizationEntry[], events: xdr.DiagnosticEvent[];
   try {
     const recorded = await simulate(operation(on, name, args));
     if (rpc.Api.isSimulationError(recorded.result)) {
@@ -123,12 +127,29 @@ export async function act(on: keyof typeof specs, name: string, args: object, hi
     }
     func = recorded.func;
     entries = recorded.result.result?.auth ?? [];
+    events = recorded.result.events;
   } catch (error) {
     throw error instanceof Say ? error : new Say(NOTHING_MOVED);
   }
 
   let until = 0;
-  if (entries.length) {
+  if (google) {
+    const moves = movesOf(events, person()!);
+    // Never sign a payment whose amount could not be shown.
+    if (!events.length && entries.some((entry) => entry.rootInvocation.subInvocations.length)) throw new Say(NOTHING_MOVED);
+    await confirmMoney(moves);
+  }
+  if (entries.length && google) {
+    const { signEntries } = await import("./google");
+    until = (await server.getLatestLedger()).sequence + 30;
+    try {
+      entries = await signEntries(entries, until);
+    } catch (error) {
+      if (error instanceof Say) throw error;
+      console.warn(error);
+      throw new Say(NOTHING_MOVED);
+    }
+  } else if (entries.length) {
     const { accountId } = await known();
     if (!accountId) await findAccount();
     const k = await kit();

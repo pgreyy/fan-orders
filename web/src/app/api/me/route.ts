@@ -2,6 +2,7 @@ import { Address, rpc, xdr } from "@stellar/stellar-sdk";
 import config from "@/config/testnet.json";
 import { sql } from "@/server/db";
 import { giveTestMoney } from "@/server/keys";
+import { isGoogleAccount } from "@/server/google";
 import { Refused, limit, route, text } from "@/server/limits";
 import { ACCOUNT_WASM } from "@/server/passkey";
 import { personAt } from "@/server/queries";
@@ -11,8 +12,9 @@ import { isCurrency } from "@/ui/money";
 
 export const maxDuration = 60;
 
-/** The account exists on the chain and runs the code we expect. */
+/** A Google user's account, or one that exists on the chain and runs the code we expect. */
 async function isOurKindOfAccount(address: string) {
+  if (address.startsWith("G")) return isGoogleAccount(address);
   const server = new rpc.Server(config.rpcUrl);
   const { entries } = await server.getLedgerEntries(xdr.LedgerKey.contractData(new xdr.LedgerKeyContractData({
     contract: new Address(address).toScAddress(), key: xdr.ScVal.scvLedgerKeyContractInstance(),

@@ -5,6 +5,7 @@ import { getCurrency, landing, viewer } from "@/server/queries";
 import { CurrencySelect } from "@/ui/Currency";
 import { Flat } from "@/ui/Flat";
 import { Footer } from "@/ui/Footer";
+import { Finger, Google } from "@/ui/SignIcons";
 
 /** Look, question, answer. */
 const ASKS = [
@@ -13,7 +14,7 @@ const ASKS = [
   ["f5", "Can I drop out?", "Yes, until the join date, and your whole payment comes back to you. After that I'm out shopping with it."],
   ["f24", "What if mine turns up fake, bent or not at all?", "Film yourself opening it and report it. Your share stays frozen, and Kachee decides within 14 days."],
   ["f9", "Who pays to post it to me?", "You do, once the big box reaches me. The most it can cost is shown before you join. Customs, if your country charges it, is yours too."],
-  ["f15", "Is this a crypto app?", "Stellar does the work underneath. You never touch a wallet or a coin: you use your fingerprint, face or screen lock and pay in your own money."],
+  ["f15", "Is this a crypto app?", "Stellar does the work underneath. You never touch a wallet or a coin: you log in with Google or your fingerprint, face or screen lock, and pay in your own money."],
   ["f20", "What's your cut?", "I set my own fee, and here it's $2. Kachee takes 2%, and only gets it once your parcel arrives."],
   ["f8", "Can I run one too?", "Yes. Pass an ID check and lock the deposit: 80% of the order at first, 70% after 10 finished orders and 60% after 20."],
 ] as const;
@@ -78,8 +79,8 @@ export default async function Home() {
 <fieldset className="seg" aria-label="Show looks for"><label><input type="radio" name="group" value="women" /><span>Women</span></label><label><input type="radio" name="group" value="men" /><span>Men</span></label><label><input type="radio" name="group" value="all" defaultChecked /><span>All</span></label></fieldset>
 <div className="pick"><button type="button" id="prev" aria-label="Previous look"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"/></svg></button><span id="count" aria-live="polite">Look 1</span><button type="button" id="next" aria-label="Next look"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"/></svg></button></div>
 <label htmlFor="name">Your name</label><input id="name" maxLength={14} autoComplete="off" placeholder="What should fans call you?" required />
-<button className="btn red" id="sign">Sign up</button>
-<p className="small" id="how">Use your fingerprint, face or screen lock. No password.</p>
+<button className="btn line" id="google"><Google />Continue with Google</button>
+<button className="btn line" id="sign"><Finger />Use fingerprint, face or screen lock</button>
 <button className="linkbtn" type="button" id="already">Already signed up? Log in</button>
 </form>
 <div id="made" hidden aria-live="polite"><h2 id="hi">You&apos;re in</h2><p>Your stand is on the table. Pick the order you want to join first.</p><div className="row"><Link className="btn red" id="toOrders" href="/orders">Find your first order</Link></div><button className="linkbtn" id="again" type="button">Change my stand</button></div>
@@ -91,7 +92,7 @@ export default async function Home() {
 <div className="head"><h2>Paying is the easy part</h2></div>
 <div className="pays">
 <article className="pay3"><div><Flat id="globe" /></div><div><h3>Pay in your own currency</h3><p>Your money is swapped to dollars as you join, in the same step.</p></div></article>
-<article className="pay3"><div><Flat id="finger" /></div><div><h3>Sign up without a password</h3><p>Use your fingerprint, face or screen lock.</p></div></article>
+<article className="pay3"><div><Flat id="finger" /></div><div><h3>Sign up without a password</h3><p>Use Google, or your fingerprint, face or screen lock.</p></div></article>
 <article className="pay3"><div><Flat id="van" /></div><div><span className="soon">Coming next</span><h3>Courier partners</h3><p>Cheaper labels inside Kachee, with tracking filled in for you.</p></div></article>
 </div>
 </section>

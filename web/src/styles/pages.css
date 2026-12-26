@@ -105,7 +105,8 @@ table{width:100%;border-collapse:collapse}th{text-align:left;font-weight:600;col
 @media(max-width:1499px){.manage>.next-action,.manage>.col{grid-column:1/-1}}
 @media(min-width:1001px) and (max-width:1499px){.manage>.col{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:inherit}}
 
-#how{text-align:center}
+/* the two ways in, on the stand card and in the Log in box */
+.way{flex:none;margin-right:10px}#make .btn.line,.ways .btn{padding:10px 14px;line-height:1.25}#make .btn+.btn{margin-top:10px}#make .btn.line:disabled{opacity:.72}.ways .btn+.btn{margin-top:10px}.ways h2{margin-bottom:4px}
 @media(min-width:768px){.on-phone{display:none!important}}
 
 /* phones: first screen of the home page and the header. Wider screens keep the design as it is. */

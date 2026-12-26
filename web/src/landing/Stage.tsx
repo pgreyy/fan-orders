@@ -22,6 +22,7 @@ export function Stage({ lists, all }: { lists: Lists; all: Listed[] }) {
         lists: copy, all: everything, person: s().me, currency: s().currency, passkeys: s().passkeys,
         open: (path: string) => router.push(path),
         signUp: (stand: Stand) => s().signUp(stand).then(back),
+        google: (stand: Stand) => s().google(stand),
         signIn: () => s().signIn().then(back),
         save: (stand: Stand) => s().save(stand),
         want: async (tab: Tab, id: string, on: boolean) => {

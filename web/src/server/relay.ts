@@ -1,6 +1,7 @@
 import "server-only";
 import { Account, Address, Operation, TransactionBuilder, hash, rpc, xdr } from "@stellar/stellar-sdk";
 import config from "../config/testnet.json";
+import { isGoogleAccount } from "./google";
 import { Refused } from "./limits";
 import { ACCOUNT_WASM, DEPLOYER, VERIFIER, accountOf } from "./passkey";
 
@@ -38,8 +39,8 @@ function checkDeploy(func: xdr.HostFunction, auth: xdr.SorobanAuthorizationEntry
   return accountOf(credentialId);
 }
 
-/** A call to one of our two contracts, and signatures for exactly that call. */
-function checkCall(func: xdr.HostFunction, auth: xdr.SorobanAuthorizationEntry[]) {
+/** A call to one of our two contracts, and signatures for exactly that call, by a contract account or a Google user's. */
+async function checkCall(func: xdr.HostFunction, auth: xdr.SorobanAuthorizationEntry[]) {
   if (func.type !== "hostFunctionTypeInvokeContract") throw no();
   const call = func.invokeContract;
   if (call.contractAddress.type !== "scAddressTypeContract") throw no();
@@ -49,6 +50,9 @@ function checkCall(func: xdr.HostFunction, auth: xdr.SorobanAuthorizationEntry[]
     if (credentials.type !== "sorobanCredentialsAddress" && credentials.type !== "sorobanCredentialsAddressV2") throw no();
     if (root.function.type !== "sorobanAuthorizedFunctionTypeContractFn"
       || !same(root.function.contractFn.toXdr(), call.toXdr())) throw no();
+    const { address } = credentials.type === "sorobanCredentialsAddress" ? credentials.address : credentials.addressV2;
+    if (address.type !== "scAddressTypeContract"
+      && !(address.type === "scAddressTypeAccount" && await isGoogleAccount(Address.fromScAddress(address).toString()))) throw no();
   }
 }
 
@@ -87,7 +91,7 @@ export async function relay(body: unknown): Promise<{ data: { transactionId: str
   } catch {
     throw no();
   }
-  const deployed = func.type === "hostFunctionTypeCreateContractV2" ? checkDeploy(func, auth) : (checkCall(func, auth), undefined);
+  const deployed = func.type === "hostFunctionTypeCreateContractV2" ? checkDeploy(func, auth) : (await checkCall(func, auth), undefined);
   await simulate(func, auth);
 
   const { response, answer } = await send(JSON.stringify({ params: { func: rawFunc, auth: rawAuth } }));

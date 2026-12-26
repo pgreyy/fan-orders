@@ -37,7 +37,7 @@ const Links = ({ close }: { close?: () => void }) => <>
 
 /** Below 1024px: the three lines and the panel under the header. */
 function Menu({ night, change }: Mode) {
-  const { me, passkeys, signIn, signOut, say } = useSession(), path = usePathname(), router = useRouter();
+  const { me, signIn, signOut, say } = useSession(), path = usePathname(), router = useRouter();
   const logIn = async () => {
     setOpen(false);
     try { goBack(await signIn(), router.push); } catch (error) { say((error as Error).message); }
@@ -60,7 +60,7 @@ function Menu({ night, change }: Mode) {
         <Links close={() => setOpen(false)} />
         <button type="button" role="switch" aria-checked={night} onClick={change}>Dark mode<i className="switch" /></button>
         {me ? <button type="button" onClick={() => { setOpen(false); void signOut(); }}>Sign out of this device</button>
-          : passkeys && <button type="button" onClick={logIn}>Log in</button>}
+          : <button type="button" onClick={logIn}>Log in</button>}
       </nav>
     </div>
   );
