@@ -42,7 +42,7 @@ export function proveItsMe(): Promise<unknown> {
     }
     const answer = await send("/api/session", "PUT", { id: data.id, response });
     if (answer.status !== 200) throw new Say(answer.data.error ?? FAILED);
-    if (accountId && answer.data.address !== accountId) throw new Say("That fingerprint belongs to another stand.");
+    if (accountId && answer.data.address !== accountId) throw new Say("That belongs to another stand.");
   })().finally(() => { proving = undefined; });
 }
 

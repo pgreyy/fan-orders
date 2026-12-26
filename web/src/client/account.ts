@@ -72,7 +72,7 @@ export async function findAccount(): Promise<string> {
     if (plain instanceof Cancelled) throw plain;
     console.warn(error);
   }
-  throw new Say("We couldn't find a stand for this fingerprint.");
+  throw new Say("We couldn't find your stand.");
 }
 
 export async function forgetAccount() {

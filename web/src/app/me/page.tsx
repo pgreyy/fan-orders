@@ -43,7 +43,7 @@ function forOrganiser(o: OrderFacts, now: number): [Group, string] {
 export default async function MePage() {
   const [me, proven, currency] = await Promise.all([viewer(), signedIn(), getCurrency()]);
   if (!me) return (
-    <main className="page"><div className="wide empty"><Flat id="you" /><h1>My orders</h1><p>Make your stand first. It takes a name and a fingerprint.</p>
+    <main className="page"><div className="wide empty"><Flat id="you" /><h1>My orders</h1><p>Make your stand first. It takes a name and your fingerprint, face or screen lock.</p>
       <a className="btn red" href="/#start">Sign up</a></div><Footer /></main>
   );
   const [rows, dollars, own, news, releases, [faucet]] = await Promise.all([
@@ -82,7 +82,7 @@ export default async function MePage() {
                   {groups[group].map(({ row, o, line }) => <MiniCard key={o.id} o={listed(row, o)} line={line} href={row.mine ? `/orders/${o.id}/manage` : undefined} />)}</div></section>);
             })}
           <section id="news"><h2>News</h2>
-            {news === null ? <div className="panel"><p>Your news opens with your fingerprint.</p><ItsMe /></div>
+            {news === null ? <div className="panel"><p>Your news opens once you confirm it&apos;s you.</p><ItsMe /></div>
               : news.length ? <><SeenNews /><ul className="news">{news.map((item) => <li key={item.id} className={item.seen ? "" : "new"}><Link href={item.href}>{item.body}</Link><small><When at={item.at} /></small></li>)}</ul></>
               : <p>Nothing new.</p>}
           </section>

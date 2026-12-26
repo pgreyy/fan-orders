@@ -110,8 +110,10 @@ table{width:100%;border-collapse:collapse}th{text-align:left;font-weight:600;col
 
 /* phones: first screen of the home page and the header. Wider screens keep the design as it is. */
 @media(max-width:767px){
+ /* --extra: what the screen has over header, gaps, words, button, characters (72.5% of the width) and scroll button. Tall screens give half of it to the top, short ones take it from the gaps */
+ .hero .hold{--extra:calc(100svh - 313px - 2.1*min(34px,8.9vw) - 2.8*min(17px,4.4vw) - 72.5vw);padding-top:calc(68px + max(12px,48px + max(0px,var(--extra))*.5 + min(0px,var(--extra))*.55))}
  .hero .hold>div{width:100%}.hero h1{font-size:min(34px,8.9vw)}.hero h1 span{display:block;white-space:nowrap}.hero p{line-height:1.4}
- .on-wide,#find,#hits{display:none}.hero .on-phone span{display:block;white-space:nowrap}.hero p.on-phone{font-size:min(17px,4.4vw)}#browse{display:flex;width:min(316px,83vw);margin:16px auto 0}
+ .on-wide,#find,#hits{display:none}.hero .on-phone span{display:block;white-space:nowrap}.hero p.on-phone{font-size:min(17px,4.4vw)}#browse{display:flex;width:min(316px,83vw);margin:clamp(12px,24px + var(--extra)*.25,24px) auto 0}
  header{gap:12px}
  header .mine{position:relative;flex:none;width:44px;height:44px;max-width:none;padding:0;border-radius:50%;background:none;display:block}header .mine>span:last-of-type:not(.stand){display:none}
  header .mine .stand{display:block;width:44px;height:44px;border-radius:50%;overflow:hidden;background:var(--card);border:2px solid var(--edge)}header .mine .flat{width:70px;max-width:none;margin:-5px 0 0 -13px}

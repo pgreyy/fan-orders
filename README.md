@@ -8,7 +8,7 @@ Group orders for fans, with a deposit from the organiser. Live at [kachee.greyy.
 - The organiser locks a deposit before touching the fans' money: 80%, then 70% after 10 completed orders and 60% after 20.
 - If the organiser disappears, the fans who are still waiting are paid from that deposit.
 - Every order shows the least a fan gets back, before they join.
-- Fans sign up with a fingerprint and pay in their own test currency.
+- Fans sign up with a fingerprint, face or screen lock and pay in their own test currency.
 
 **Testnet only. Unaudited. Do not use it with real money.** The site uses test money and fixed test exchange rates. The starting orders were made by test accounts, with real transactions on Stellar testnet. The ID check and the box check are automatic in this version, so they prove nothing about a person or a parcel.
 
@@ -17,9 +17,9 @@ Group orders for fans, with a deposit from the organiser. Live at [kachee.greyy.
 | Part | What it does |
 |---|---|
 | [fan-orders](contracts/fan-orders) contract | Holds every payment and deposit and applies the refund rules. No admin can withdraw from it. |
-| Fingerprint accounts | Each person gets a smart account controlled by a passkey, made with the [Smart Account Kit](https://github.com/stellar/smart-account-kit). There is no seed phrase. |
+| Fingerprint, face or screen lock accounts | Each person gets a smart account controlled by a passkey, made with the [Smart Account Kit](https://github.com/stellar/smart-account-kit). There is no seed phrase. |
 | Sponsored fees | The site sends signed calls through [OpenZeppelin Channels](https://docs.openzeppelin.com/relayer/guides/stellar-channels-guide), which pays the network fee, so nobody needs XLM. The relay route only accepts new accounts and calls to the two Kachee contracts. |
-| [exchange](contracts/exchange) contract | Swaps test naira, euros, pounds, pesos or reais for test dollars and joins the order in the same transaction, with one fingerprint. Refunds arrive in test dollars. |
+| [exchange](contracts/exchange) contract | Swaps test naira, euros, pounds, pesos or reais for test dollars and joins the order in the same transaction, with one fingerprint, face or screen lock check. Refunds arrive in test dollars. |
 | [control-account](contracts/control-account) contracts | Hold post-quantum ML-DSA-65 keys for the attestor and the resolver. |
 
 The contract addresses the site uses are in [web/src/config/testnet.json](web/src/config/testnet.json).

@@ -13,7 +13,7 @@ const ASKS = [
   ["f5", "Can I drop out?", "Yes, until the join date, and your whole payment comes back to you. After that I'm out shopping with it."],
   ["f24", "What if mine turns up fake, bent or not at all?", "Film yourself opening it and report it. Your share stays frozen, and Kachee decides within 14 days."],
   ["f9", "Who pays to post it to me?", "You do, once the big box reaches me. The most it can cost is shown before you join. Customs, if your country charges it, is yours too."],
-  ["f15", "Is this a crypto app?", "Stellar does the work underneath. You never touch a wallet or a coin: you use your fingerprint and pay in your own money."],
+  ["f15", "Is this a crypto app?", "Stellar does the work underneath. You never touch a wallet or a coin: you use your fingerprint, face or screen lock and pay in your own money."],
   ["f20", "What's your cut?", "I set my own fee, and here it's $2. Kachee takes 2%, and only gets it once your parcel arrives."],
   ["f8", "Can I run one too?", "Yes. Pass an ID check and lock the deposit: 80% of the order at first, 70% after 10 finished orders and 60% after 20."],
 ] as const;

@@ -59,13 +59,13 @@ export async function proveFingerprint(id: unknown, response: any): Promise<stri
   const credentialId = Buffer.from(response.id, "base64url");
   const account = accountOf(credentialId);
   const point = await publicKeyOf(account, credentialId);
-  if (!point) throw new Refused("We couldn't find a stand for this fingerprint.", 404);
+  if (!point) throw new Refused("We couldn't find your stand.", 404);
   const { verified } = await verifyAuthenticationResponse({
     response, expectedChallenge: row.challenge, expectedOrigin: process.env.NEXT_PUBLIC_SITE_URL!,
     expectedRPID: process.env.NEXT_PUBLIC_RP_ID!, requireUserVerification: true,
     credential: { id: response.id, publicKey: new Uint8Array(cose(point)), counter: 0 },
   }).catch(() => ({ verified: false }));
-  if (!verified) throw new Refused("That fingerprint didn't match. Try again.", 403);
+  if (!verified) throw new Refused("That didn't match. Try again.", 403);
   await startSession(account);
   return account;
 }

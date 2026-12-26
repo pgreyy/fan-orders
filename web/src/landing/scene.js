@@ -187,16 +187,16 @@ function groupKey(K){
   const add=(id,x,y,z,k)=>{for(const[px,py]of ART.s[id].p)pts.push(V(x+(px-160)/100*k,y+(444-py)/100*k,z))};
   add('mina',MX,TOP+.02,MZ,1.18);for(const i in FRONT)add('f'+i,FRONT[i][0],.17,FRONT[i][1],1);
   add(youLook,YOU.x,.17,YOU.z,1.06);
-  const hint=$('hint'),bottom=document.querySelector('.hero .hold').offsetHeight-(hint.offsetHeight?hint.offsetHeight+24:10);
-  const top=Math.min($('browse').getBoundingClientRect().bottom+scrollY+10,bottom-120);
+  const hint=$('hint'),floor=document.querySelector('.hero .hold').offsetHeight-(hint.offsetHeight?hint.offsetHeight+14:0);
+  const top=Math.min($('browse').getBoundingClientRect().bottom+scrollY+10,floor-120);
   const t=V(0,2.4,.5),u=V(0,.22,1).normalize(),eye=new T.PerspectiveCamera(28,w/h,1,160),q=V(0,0,0);let l,r,a,b,D=12;
   for(;D<120;D*=1.015){
     eye.position.copy(t).addScaledVector(u,D);eye.lookAt(t);eye.updateMatrixWorld();l=a=1e9;r=b=-1e9;
     for(const v of pts){q.copy(v).project(eye);const x=(q.x+1)/2*w,y=(1-q.y)/2*h;l=Math.min(l,x);r=Math.max(r,x);a=Math.min(a,y);b=Math.max(b,y)}
-    if(r-l<=w*.955&&b-a<=bottom-top)break;
+    if(r-l<=w*.955&&b-a<=floor-12-top)break;
   }
-  // stand close under the button, with the heads of the back row still showing
-  const heads=(1-q.set(0,4.9,-21).project(eye).y)/2*h, near=top+(a+b)/2-heads, mid=Math.min(bottom-(b-a)/2,near+Math.max(0,(top+bottom)/2-near)*.35);
+  // 32px above the scroll button, less when a short screen would hide the heads of the back row. The page's own spacing shares what is left
+  const heads=(1-q.set(0,4.9,-21).project(eye).y)/2*h, mid=floor-clamp(floor-top-(b-heads),12,32)-(b-a)/2;
   return K(eye.position.toArray(),t.toArray(),.5-(l+r)/2/w,((a+b)/2-mid)/h);
 }
 function layout(){
