@@ -18,7 +18,9 @@ export const metadata: Metadata = {
 export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover", themeColor: "#B4D5F7" };
 
 /** Puts the remembered mode on before anything is drawn. */
-const MODE = "try{document.documentElement.dataset.mode=localStorage.getItem('kachee-mode')==='dark'?'dark':'light'}catch{document.documentElement.dataset.mode='light'}";
+const MODE = "try{document.documentElement.dataset.mode=localStorage.getItem('kachee-mode')==='dark'?'dark':'light'}catch{document.documentElement.dataset.mode='light'}"
+  // The browser's own bar: a first meta tag wins over the light one below it.
+  + ";(d=>{if(d.documentElement.dataset.mode==='dark'){const m=d.createElement('meta');m.name='theme-color';m.id='bar';m.content='#1D1F24';d.head.prepend(m)}})(document)";
 
 /** Tells taps and clicks from keys, so the focus ring only shows for people who use a keyboard. The empty touch listener lets iPhones show the pressed style. */
 const TAP = ";(d=>{addEventListener('pointerdown',()=>{d.dataset.tap=''},true);addEventListener('keydown',e=>{if(/^(Tab|Arrow|Escape)/.test(e.key))delete d.dataset.tap},true);addEventListener('touchstart',()=>{},{passive:true})})(document.documentElement)";

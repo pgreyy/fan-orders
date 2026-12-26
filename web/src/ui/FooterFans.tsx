@@ -39,7 +39,7 @@ export function FooterFans() {
       <svg viewBox="0 0 1440 420" role="img" aria-label="Kachee">
         {HOLES.map(([x, r]) => <ellipse key={x} cx={x} cy="299" rx={r} ry="98" />)}
         {/* Cuts the fans off where the letters stand. */}
-        <rect y="402" width="1440" height="18" fill="#0E1B4A" />
+        <rect y="402" width="1440" height="18" />
         <text x="66" y="402" textLength="1308" lengthAdjust="spacingAndGlyphs">Kachee</text>
       </svg>
     </div>

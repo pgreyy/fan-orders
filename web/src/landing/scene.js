@@ -17,7 +17,7 @@ const on=(t,e,f,o)=>{t.addEventListener(e,f,o);stop.push(()=>t.removeEventListen
 const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const FONT=getComputedStyle(document.documentElement).getPropertyValue('--gabarito').split(',')[0]+', sans-serif';
 let LIST=data.lists, person=data.person, currency=data.currency;
-let tab='open',tabT=1,group='all',look=0,name='',hop=9,night=document.documentElement.dataset.mode==='dark'?1:0,dark=night;
+let tab='open',tabT=1,group='all',look=0,name='',hop=9,night=document.documentElement.dataset.mode==='dark'?1:0;
 const canvas=document.createElement('canvas');canvas.id='gl';canvas.setAttribute('aria-hidden','true');$('stage').append(canvas);
 
 /* ---------- which scroll position shows which beat ---------- */
@@ -42,7 +42,12 @@ const scene=new T.Scene(), cam=new T.PerspectiveCamera(28,1,1,160);
 const U={uL:{value:new T.Vector2(.3,.72)},uTime:{value:0},uSky:{value:new T.Color('#B4D5F7')},uFar:{value:1},uDark:{value:0},uLit:{value:new T.Color()},uShade:{value:new T.Color()}};
 const GOBO=`
 uniform vec2 uL; uniform vec3 uSky; uniform float uFar; uniform float uDark; uniform vec3 uLit; uniform vec3 uShade;
+// night: one warm pool of light in the middle of every scene, which stand 70 apart
+float spot(vec2 p){p.x-=floor(p.x/70.+.5)*70.;p=(p-vec2(0.,1.2))/vec2(9.,6.5);return exp(-dot(p,p));}
+float grain(){return (fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453)-.5)/255.;} // keeps slow dark fades from showing steps
+vec3 grey(vec3 c){return vec3(dot(c,vec3(.3,.59,.11)));}
 float pane(vec2 p){ // sunlight through a window, thrown across the table
+  if(uDark>.5)return mix(.7,1.,spot(p));
   p-=uL*9.; p.x-=p.y*.22; vec2 c=vec2(mod(p.x+12.,24.)-12., mod(p.y+13.,30.)-15.);
   vec2 q=vec2(abs(abs(c.x)-5.3),abs(abs(c.y)-6.6)); vec2 h=vec2(5.05,6.35);
   vec2 e=smoothstep(h+.2,h-.2,q); float d=distance(vec3(p.x,0.,p.y),cameraPosition); return mix(e.x*e.y,.75,smoothstep(26.,48.,d/uFar)); }
@@ -53,8 +58,12 @@ const glass={transparent:true,premultipliedAlpha:true,depthWrite:false};
 /* ---------- table ---------- */
 const table=new T.Mesh(new T.PlaneGeometry(640,200).rotateX(-Math.PI/2),mat(
 `varying vec3 w;void main(){w=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}`,
-`varying vec3 w;void main(){float g=pane(w.xz);vec3 c=mix(uShade,uLit,g);gl_FragColor=vec4(mix(c,uSky,fogAt(w)),1.);}`));
+`varying vec3 w;void main(){float g=pane(w.xz);vec3 c=mix(uShade,uLit,g);if(uDark>.5)c+=vec3(.27,.205,.13)*spot(w.xz)+grain();gl_FragColor=vec4(mix(c,uSky,fogAt(w)),1.);}`));
 table.position.x=40; scene.add(table);
+/* night only: the hall behind, from the horizon up to near black. uHor is the height of the horizon on the screen */
+const hall=new T.Mesh(new T.PlaneGeometry(2,2),mat(`varying float y;void main(){y=position.y;gl_Position=vec4(position.xy,1.,1.);}`,
+`uniform float uHor;varying float y;void main(){gl_FragColor=vec4(mix(uSky,vec3(.047,.051,.059),smoothstep(0.,1.,(y-uHor)/max(1.-uHor,.25)))+grain(),1.);}`,{uHor:{value:0}},{depthTest:false,depthWrite:false}));
+hall.renderOrder=-10;hall.frustumCulled=false;hall.visible=false;scene.add(hall);
 
 /* ---------- textures ---------- */
 const load=u=>{const t=new T.TextureLoader().load(u,()=>{dirty=true});t.premultiplyAlpha=true;t.anisotropy=4;return t};
@@ -67,7 +76,7 @@ const label=(()=>{const c=document.createElement('canvas');c.width=c.height=128;
 /* ---------- one acrylic stand ---------- */
 const printMat=mat(
 `varying vec2 u;varying vec3 w;void main(){u=uv;w=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}`,
-`uniform sampler2D map;varying vec2 u;varying vec3 w;void main(){vec4 c=texture2D(map,u);if(c.a<.01)discard;c.rgb*=mix(.93,1.03,smoothstep(0.,4.,w.y));c.rgb*=mix(1.,.93,uDark);c.rgb=mix(c.rgb,uSky*c.a,fogAt(w)*.85);gl_FragColor=c;}`,
+`uniform sampler2D map;varying vec2 u;varying vec3 w;void main(){vec4 c=texture2D(map,u);if(c.a<.01)discard;c.rgb*=mix(.93,1.03,smoothstep(0.,4.,w.y));c.rgb=mix(c.rgb,uSky*c.a,fogAt(w)*.85);gl_FragColor=c;}`,
 {map:{value:art}},{...glass,side:T.DoubleSide});
 const bodyMat=mat(
 `varying vec3 n;varying vec3 w;varying vec3 o;varying vec3 l;void main(){l=position;n=normalize(mat3(modelMatrix)*normal);o=normal;w=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}`,
@@ -79,7 +88,7 @@ const bodyMat=mat(
  float glare=(smoothstep(.0,.05,b)*smoothstep(.62,.57,b)*.30+smoothstep(.74,.79,b)*smoothstep(.98,.93,b)*.20)*step(0.,o.z);
  float up=clamp(o.y*.5+.5,0.,1.);
  vec3 edge=mix(vec3(.36,.66,.90),vec3(1.),smoothstep(.35,.95,up+f*.25));
- edge=mix(edge,mix(vec3(.25,.55,1.),vec3(.72,.92,1.),up),uDark);
+ edge=mix(edge,mix(vec3(.5,.52,.55),vec3(.84,.85,.87),up),uDark);
  float a=mix(.9,mix(.09,.05,uDark)+glare*mix(1.,.62,uDark)+f*.25,face);vec3 c=mix(edge,vec3(1.),face);
  a*=1.-fogAt(w)*.6;gl_FragColor=vec4(c*a,a);}`,{},{...glass});
 const shadowMat=mat(
@@ -111,12 +120,12 @@ const blockFS=`uniform sampler2D map;uniform float uBox;varying vec4 t;varying v
  vec2 e=min(u,1.-u);float rim=uBox*(1.-smoothstep(.0,.07,min(e.x,e.y)));
  vec3 c=mix(t.rgb*vec3(1.,.93,.82),mix(t.rgb,vec3(1.),.34),up);c=mix(c,vec3(1.),max(rim*.75,(1.-uBox)*pow(1.-abs(dot(n,v)),3.)*.7));
  if(uBox>.5&&n.z>.5&&t.a>.95){vec4 l=texture2D(map,u);c=mix(c,l.rgb/max(l.a,.01),l.a);}
- float a=mix(t.a,t.a*.8,up);c*=mix(vec3(1.),t.a>.9?vec3(1.):vec3(.55,.68,1.),uDark);c=mix(c,uSky,fogAt(w)*.8);gl_FragColor=vec4(c*a,a);}`;
+ float a=mix(t.a,t.a*.8,up);c=mix(c,grey(c)*.72,uDark*(1.-smoothstep(.1,.4,t.r-t.b)));c=mix(c,uSky,fogAt(w)*.8);gl_FragColor=vec4(c*a,a);}`;
 const softVS=`attribute vec4 tint;attribute vec4 box;varying vec4 t;varying vec2 q;varying vec3 b;varying vec3 w;uniform vec2 uL;void main(){t=tint;
  vec3 p=vec3(instanceMatrix[3]);float grow=.12+p.y*.12;q=position.xz*2.*(box.xy*.5+grow);b=vec3(box.xy*.5,grow);
  vec2 g=p.xz+uL*(p.y+box.z*.5)+q+vec2(0.);w=vec3(g.x,.008,g.y);gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}`;
 const softFS=`varying vec4 t;varying vec2 q;varying vec3 b;varying vec3 w;void main(){vec2 d=abs(q)-b.xy+.12;float s=length(max(d,0.))+min(max(d.x,d.y),0.)-.12;
- float a=(1.-smoothstep(-b.z,b.z,s))*mix(.3,.62,pane(w.xz))*box_a;gl_FragColor=vec4(t.rgb*a,a*mix(1.,.35,uDark));}`.replace('box_a','step(.01,t.a)*(1.-fogAt(w))');
+ float a=(1.-smoothstep(-b.z,b.z,s))*mix(.3,.62,pane(w.xz))*box_a;vec3 k=mix(t.rgb,grey(t.rgb)*.3,uDark*(1.-smoothstep(.1,.4,t.r-t.b)));gl_FragColor=vec4(k*a*mix(1.,.55,uDark),a*mix(1.,.35,uDark));}`.replace('box_a','step(.01,t.a)*(1.-fogAt(w))');
 function batch(geom,n,box,soft){
   geom=geom.clone(); const tint=new T.InstancedBufferAttribute(new Float32Array(n*4),4); geom.setAttribute('tint',tint);
   const m=new T.InstancedMesh(geom,mat(blockVS,blockFS,{map:{value:label},uBox:{value:box}},{transparent:true,premultipliedAlpha:true}),n);
@@ -153,10 +162,19 @@ const blocks=batch(box,40,1,[1,1,1]), slabs=batch(box,26,1,[1,1,1]);
 /* the clear box that locks the deposit in, and its padlock */
 const vault=new T.Mesh(box,mat(`varying vec2 u;varying vec3 n;varying vec3 w;void main(){u=uv;n=normal;w=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}`,
 `uniform float uA;varying vec2 u;varying vec3 n;varying vec3 w;void main(){vec2 s=abs(n.y)>.5?vec2(5.3,2.56):abs(n.x)>.5?vec2(2.56,.74):vec2(5.3,.74);vec2 e=min(u,1.-u)*s;float r=1.-smoothstep(.0,.07,min(e.x,e.y));
- float g=mod(u.x*s.x+u.y*s.y*.6+cameraPosition.x*.05,2.2);float a=(.10+r*.8+(smoothstep(0.,.05,g)*smoothstep(.45,.4,g))*.14)*uA;gl_FragColor=vec4(mix(vec3(.75,.9,1.),vec3(1.),r)*a,a);}`,{uA:{value:1}},{...glass,side:T.DoubleSide}));
+ float g=mod(u.x*s.x+u.y*s.y*.6+cameraPosition.x*.05,2.2);float a=(.10+r*.8+(smoothstep(0.,.05,g)*smoothstep(.45,.4,g))*.14)*uA;gl_FragColor=vec4(mix(mix(vec3(.75,.9,1.),vec3(1.),r),vec3(.84,.85,.87),uDark)*a,a);}`,{uA:{value:1}},{...glass,side:T.DoubleSide}));
 vault.scale.set(5.3,TOP,2.56);vault.position.set(MX,0,MZ);vault.renderOrder=1;scene.add(vault);
 const padlock=stand('lock',MX,MZ+1.42,{s:.27,y:.02,base:false});
 const RED=new T.Color('#D9302A'), plinth=batch(slab,1,0,[1.74,.94,.16]);
+
+/* night only: a faint glow around the head of every light stick, in the colour of the stick. The fans all hold theirs in the same place */
+const STICK={light:'#FF7FA6',f0:'#FF7FA6',f23:'#FF7FA6',f30:'#FF7FA6',f38:'#FF7FA6',f3:'#4D82FF',f33:'#4D82FF',f5:'#B6A0F5',f8:'#FFD65A',f24:'#FFD65A',f11:'#7FD3BE',f35:'#7FD3BE',f18:'#FF8A3C',f20:'#F0524B'};
+const near=new T.PlaneGeometry(2.6,2.6).translate(1.14,3.14,0),wide=new T.PlaneGeometry(5.4,5.4).translate(0,2.94,0),glows={};
+near.boundingSphere=wide.boundingSphere=new T.Sphere(V(0,2.04,0),5); // the middle of the picture, so the glow is drawn just before it
+const glow=(o,id)=>{if(o.halo){o.g.remove(o.halo);o.halo=null}const c=STICK[id];if(!c)return;
+  glows[c]??=mat(`varying vec2 u;varying vec3 w;void main(){u=uv*2.-1.;w=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}`,
+`uniform vec3 hue;varying vec2 u;varying vec3 w;void main(){float d=clamp(1.-length(u),0.,1.);gl_FragColor=vec4(hue*d*d*.6*(1.-fogAt(w)),0.);}`,{hue:{value:new T.Color(c)}},glass);
+  o.halo=new T.Mesh(id==='light'?wide:near,glows[c]);o.halo.position.z=-.12;o.halo.visible=!!night;o.g.add(o.halo)};
 
 let plateInk='#fff';
 /* your name on the base */
@@ -183,6 +201,7 @@ const rest=[...Array(39).keys()].filter(i=>!FRONT[i]&&!held.some(o=>o.f===i)), G
 [[9,-14,2.25],[10,-21,2.35]].forEach(([n,z,gap],r)=>{for(let k=0;k<n;k++)GROUP[rest[r*9+k]]=[(k-(n-1)/2)*gap+((k*7)%3-1)*.12,z+((k*5)%3-1)*.35]});
 /* on phones two more rows stand on steps behind those, up to just below the Browse orders button. They only appear on the first screen */
 const copies=[5,12,14,16,11,9,6,0].map((f,i)=>stand('f'+f,0,0,{ry:((i*37)%11-5)*.018,show:0,base:false}));
+stands.forEach(o=>glow(o,o.id));
 const back=[...rest.slice(19,31).map(i=>fans[i]),...copies], ROWS=[[0,15,1,2,13,3,4,14,5,12],[16,6,7,19,8,9,18,10,17,11]].map(r=>r.map(i=>back[i]));
 const tallest=ids=>.17+Math.max(...ids.flatMap(id=>ART.s[id].p.map(p=>(444-p[1])/100)));
 /** `line` turns a height and a depth into a place on the screen. The last row ends 20px below the button. */
@@ -268,11 +287,12 @@ let joinT=1;stop.push(()=>tags.forEach(g=>g.e.remove()));
 
 
 /* ---------- your stand, and the colours of day and night ---------- */
-const setLook=id=>{youLook=id;const g=geo(id);for(const o of[me,you]){o.pr.geometry=o.sh.geometry=g.pl;o.bo.geometry=g.body}me.wob=.7};
+const setLook=id=>{youLook=id;const g=geo(id);for(const o of[me,you]){o.pr.geometry=o.sh.geometry=g.pl;o.bo.geometry=g.body;glow(o,id)}me.wob=.7};
 const goal={};
-const dress=()=>{const c=getComputedStyle(document.documentElement);for(const k of['sky','lit','shade','accent'])goal[k]=new T.Color(c.getPropertyValue('--'+k).trim());plateInk=c.getPropertyValue('--onaccent').trim();plate(name||'Your name')};
-const dressGoods=()=>goods.forEach((o,i)=>{const it=LIST[tab][i];if(!it)return;const g=geo(it.art);o.pr.geometry=o.sh.geometry=g.pl;o.bo.geometry=g.body;o.pr.visible=o.sh.visible=tab!=='want'});
-dress();U.uSky.value.copy(goal.sky);U.uLit.value.copy(goal.lit);U.uShade.value.copy(goal.shade);
+const dress=()=>{const c=getComputedStyle(document.documentElement);for(const k of['haze','lit','shade','accent'])goal[k]=new T.Color(c.getPropertyValue('--'+k).trim());plateInk=c.getPropertyValue('--onaccent').trim();plate(name||'Your name');
+  U.uSky.value.copy(goal.haze);U.uLit.value.copy(goal.lit);U.uShade.value.copy(goal.shade);RED.copy(goal.accent);U.uDark.value=night;hall.visible=!!night;stands.forEach(o=>{if(o.halo)o.halo.visible=!!night})};
+const dressGoods=()=>goods.forEach((o,i)=>{const it=LIST[tab][i];if(!it)return;const g=geo(it.art);o.pr.geometry=o.sh.geometry=g.pl;o.bo.geometry=g.body;o.pr.visible=o.sh.visible=tab!=='want';glow(o,tab==='want'?'':it.art)});
+dress();
 document.fonts?.load(`800 90px ${FONT}`).then(()=>{if(!dead)plate(name||'Your name')},()=>{});
 
 /* ---------- looking around: move to lean, press and drag to go further ---------- */
@@ -294,7 +314,8 @@ function frame(s,t,dt){
   D.subVectors(P,Q);const R=D.length(),py=clamp(Math.asin(D.y/R)+pit,.05,1.15),ya=Math.atan2(D.x,D.z)+yaw;
   cam.position.set(Q.x+R*Math.cos(py)*Math.sin(ya),Q.y+R*Math.sin(py),Q.z+R*Math.cos(py)*Math.cos(ya));cam.lookAt(Q);
   const sx=lerp(A.sx,B.sx,f),sy=lerp(A.sy,B.sy,f);cam.setViewOffset(w,h,-sx*w,sy*h,w,h);cam.updateMatrixWorld();
-  U.uDark.value=dark;{const q=dt?1-Math.exp(-dt*6):1;U.uSky.value.lerp(goal.sky,q);U.uLit.value.lerp(goal.lit,q);U.uShade.value.lerp(goal.shade,q);RED.lerp(goal.accent,q)}gl.setClearColor(U.uSky.value);
+  gl.setClearColor(U.uSky.value);
+  if(night){D.set(Q.x-cam.position.x,0,Q.z-cam.position.z).setLength(1e4).add(cam.position);hall.material.uniforms.uHor.value=D.project(cam).y}
   U.uL.value.set(.17-yaw*.35+(calm?0:Math.sin(t*.23)*.03),.4+pit*.12);
   C.uT.value+=dt;hop+=dt;paper.visible=C.uT.value<3.4&&Math.abs(C.uO.value.x-Q.x)<20&&(Q.x>20||s>5.5&&s<6.4);
 
@@ -355,8 +376,7 @@ function loop(ms){
   const e=k=>1-Math.exp(-dt*k);
   if(!drag){dragY=lerp(dragY,0,e(1.1));dragP=lerp(dragP,0,e(1.1))}
   yaw=lerp(yaw,clamp((calm?0:mx*.26)+dragY,-.96,.96),e(drag?14:4));pit=lerp(pit,(calm?0:my*.09)+dragP,e(drag?14:4));
-  dark=calm?night:lerp(dark,night,e(6));
-  $('hint').classList.toggle('gone',$('hint').dragged||cur>.45&&cur<1||cur>3.2);{const l=cur>.7;if(l!==$('hint').classList.contains('late')){$('hint').classList.toggle('late',l);$('hint').textContent=l?'Drag to look around':"Scroll to follow Mina's order"}}const foot=end.getBoundingClientRect().top;document.body.classList.toggle('plain',foot<70);canvas.style.transform=$('tags').style.transform=foot<innerHeight?`translateY(${foot-innerHeight}px)`:'';if(foot<=0)return; // the table leaves with the last section
+  $('hint').classList.toggle('gone',$('hint').dragged||cur>.45&&cur<1||cur>3.2);{const l=cur>.7;if(l!==$('hint').classList.contains('late')){$('hint').classList.toggle('late',l);$('hint').textContent=l?'Drag to look around':"Scroll to follow Mina's order"}}const foot=end.getBoundingClientRect().top;document.body.classList.toggle('plain',foot<70);canvas.style.transform=$('tags').style.transform=foot<innerHeight?`translateY(${foot-innerHeight}px)`:'';if(night)$('tags').style.setProperty('--fade',clamp((innerHeight*1.4-foot)/(innerHeight*.4)).toFixed(2));if(foot<=0)return; // the table leaves with the last section
   frame(cur,t,dt);
   if(pr>1&&real<.2){slow+=real;if(++n===50){if(slow/n>.026){pr=Math.max(1,pr-.35);gl.setPixelRatio(pr);gl.setSize(w,h,false)}n=slow=0}}
 }

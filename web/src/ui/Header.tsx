@@ -13,6 +13,8 @@ function useMode() {
   const change = () => {
     const mode = night ? "light" : "dark";
     document.documentElement.dataset.mode = mode;
+    document.getElementById("bar")?.remove();
+    if (mode === "dark") document.head.prepend(Object.assign(document.createElement("meta"), { id: "bar", name: "theme-color", content: "#1D1F24" }));
     try { localStorage.setItem("kachee-mode", mode); } catch { /* Private windows may refuse. */ }
     setNight(!night);
     dispatchEvent(new Event("kachee-mode"));
