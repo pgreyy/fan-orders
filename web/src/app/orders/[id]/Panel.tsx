@@ -10,7 +10,9 @@ import config from "@/config/testnet.json";
 import type { Voice } from "@/server/order";
 import { CurrencySelect } from "@/ui/Currency";
 import { Do, Problem, refreshOrder, useDoing } from "@/ui/Do";
-import { Parcel, Status, lapsed, least, placesLeft, quote, usd, type FanFacts, type OrderFacts } from "@/ui/facts";
+import {
+  Parcel, Status, depositRefund, lapsed, lateRefunds, least, paidIn, placesLeft, quote, shippingOwed, usd, wholeRefund, wholeRefunds, type FanFacts, type OrderFacts,
+} from "@/ui/facts";
 import { price } from "@/ui/money";
 import { Share } from "@/ui/Share";
 import { When } from "@/ui/When";
@@ -19,10 +21,10 @@ import { moment } from "@/ui/when";
 
 interface Props {
   id: string; title: string; items: string[]; facts: OrderFacts; organiser: { address: string; name: string }; voice: Voice;
-  part: FanFacts | null; parcel: { carrier: string; number: string } | null; waiting: string | null; serverNow: number;
+  part: FanFacts | null; fans: FanFacts[]; parcel: { carrier: string; number: string } | null; waiting: string | null; serverNow: number;
 }
 
-export function Panel({ id, title, items, facts: o, organiser, voice, part, parcel, waiting, serverNow }: Props) {
+export function Panel({ id, title, items, facts: o, organiser, voice, part, fans, parcel, waiting, serverNow }: Props) {
   const { me, currency } = useSession(), on = useDoing();
   const now = useNow(serverNow);
   const free = o.items.map((item, i) => item.max - o.sold[i]);
@@ -45,6 +47,15 @@ export function Panel({ id, title, items, facts: o, organiser, voice, part, parc
   const missed = o.status === Status.Open && closed && (o.units < o.minimum || now >= o.deadline + w.lock_deposit);
   const late = o.status === Status.Active && now >= o.shipBy + w.default_grace && !!waiting;
   const clock = (at: number) => moment(at, now);
+  /** One line under a refund that is smaller than what this fan paid. */
+  const less = (amount: number, fromDeposit = true) => {
+    if (!part || show(amount) === show(paidIn(part))) return null;
+    const why = [
+      ...(fromDeposit && o.depositLeft < o.waitingPurchase ? [`${voice.their} deposit doesn't cover it all`] : []),
+      ...(part.shippingReceived ? [`${show(part.shippingReceived)} of shipping already came back to you`] : []),
+      ...(fromDeposit && part.postageReleased ? ["the postage is already spent"] : [])];
+    return <p className="small">You paid {show(paidIn(part))}.{why.length > 0 && ` You get less because ${why.join(" and ")}.`}</p>;
+  };
 
   const call = (fn: string, args: object, at?: number) => async (waitingFor: () => void) => {
     await act("orders", fn, { order_id, ...args }, { waiting: waitingFor, at: at ? clock(at) : undefined });
@@ -78,14 +89,19 @@ export function Panel({ id, title, items, facts: o, organiser, voice, part, parc
     const mine = me?.address;
     if (part?.refunded && (part.parcel === Parcel.Refunded || part.parcel === Parcel.Lapsed)) return <p className="good">You got {show(part.refunded)} back</p>;
     if (missed || o.status === Status.Refunding) {
+      const back = part && part.parcel !== Parcel.Refunded ? wholeRefund(part) : null;
       return <><p>{o.refundReason === 3 ? `${organiser.name} cancelled this order.` : o.units < o.minimum ? "Too few fans joined." : "The deposit wasn't locked in time."}</p>
-        <Do on={on} money work={untilDone("refund_batch", (status) => Number(status) === Status.Refunded)}>Refund everyone</Do></>;
+        <Do on={on} money work={untilDone("refund_batch", (status) => Number(status) === Status.Refunded)}>{back === null ? `Refund everyone, ${show(wholeRefunds(fans))} in all` : `Get ${show(back)} back`}</Do>
+        {back !== null && less(back, false)}</>;
     }
     if (late || (o.status === Status.Defaulted && (waiting || o.defaultScanning))) {
-      return <Do on={on} money work={async (waitingFor) => {
+      const { one, all } = lateRefunds(o, fans, now, w.pay_postage), back = part?.parcel === Parcel.Waiting ? one(part) : null;
+      return <><Do on={on} money work={async (waitingFor) => {
         if (o.status === Status.Active) await act("orders", "declare_default", { order_id, waiting_fan: waiting }, { waiting: waitingFor });
         await untilDone("default_batch", Boolean)(waitingFor);
-      }}>{voice.theyre} late. Pay everyone from {voice.their} deposit</Do>;
+      }}>{voice.theyre} late. {back === null ? `Pay everyone back, ${show(all)} in all` : `Get ${show(back)} back`}</Do>
+        {back !== null && (lapsed(part!, o.defaultedAt || now, w.pay_postage)
+          ? <p className="small">You paid {show(paidIn(part!))}. You get less because you didn&apos;t pay the postage in time.</p> : less(back))}</>;
     }
     if (own) return <Link className="btn red" href={`/orders/${id}/manage`}>Manage this order</Link>;
     if (!part) {
@@ -98,13 +114,14 @@ export function Panel({ id, title, items, facts: o, organiser, voice, part, parc
     }
     if (o.status === Status.Open) {
       return <><p className="good">You&apos;re in</p>
-        {!closed ? <Do on={on} className="btn line" money work={call("leave", { fan: mine })}>Leave and get it back</Do>
+        {!closed ? <Do on={on} className="btn line" money work={call("leave", { fan: mine })}>Leave and get {show(wholeRefund(part))} back</Do>
           : <p>{organiser.name} can lock the deposit until <When at={o.deadline + w.lock_deposit} />.</p>}</>;
     }
     if (part.parcel === Parcel.Disputed) {
-      const from = part.disputedAt + w.resolve;
+      const from = part.disputedAt + w.resolve, back = part.deliveredAt ? shippingOwed(o, part) : depositRefund(o, part);
       return <><p className="good">We&apos;re looking into it. Your share is frozen.</p>
-        {now >= from && <Do on={on} money work={call("timeout_dispute", { fan: mine }, from)}>Get your money back</Do>}</>;
+        {now >= from && <Do on={on} money work={call("timeout_dispute", { fan: mine }, from)}>{back ? `Get ${show(back)} back` : "Close the report"}</Do>}
+        {now >= from && (part.deliveredAt ? <p className="small">You paid {show(paidIn(part))}. It was marked as delivered, so {organiser.name} keeps the rest.</p> : less(back))}</>;
     }
     if (part.parcel === Parcel.Posted) {
       const from = part.trackedAt + w.dispute_from, never = part.trackedAt + w.undelivered_refund;
@@ -112,9 +129,10 @@ export function Panel({ id, title, items, facts: o, organiser, voice, part, parc
         {parcel ? <p className="good">{parcel.carrier}<br />{parcel.number}</p>
           : <Do on={on} className="linkbtn" work={() => proveItsMe()}>Show the courier and number</Do>}
         <Do on={on} money work={call("confirm_parcel", { fan: mine })}>It arrived</Do>
-        {now >= never ? <Do on={on} className="linkbtn" work={call("refund_undelivered", { fan: mine }, never)}>It never came</Do>
+        {now >= never ? <Do on={on} className="linkbtn" work={call("refund_undelivered", { fan: mine }, never)}>It never came. Get {show(depositRefund(o, part))} back</Do>
           : now >= from ? <button type="button" className="linkbtn" onClick={() => report.current?.showModal()}>Something&apos;s wrong</button>
           : <p>You can report a problem from <When at={from} /></p>}
+        {now >= never && less(depositRefund(o, part))}
       </>;
     }
     if (part.parcel === Parcel.Completed) return <p className="good">Your parcel arrived</p>;
@@ -174,6 +192,8 @@ export function Panel({ id, title, items, facts: o, organiser, voice, part, parc
         <h2>Something&apos;s wrong</h2>
         <label>What happened?<textarea className="field" rows={3} maxLength={1000} value={reason} onChange={(e) => setReason(e.target.value)} /></label>
         <label>Photo or video<input className="field" type="file" accept="image/jpeg,image/png,image/webp,image/heic,video/mp4,video/quicktime,video/webm" onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></label>
+        {part && <p>The lowest you could get back is {show(shippingOwed(o, part))}, if we decide the parcel was fine. If we agree with you, you get at least {show(depositRefund(o, part))}.</p>}
+        {part && less(depositRefund(o, part))}
         <Do on={on} disabled={!reason.trim()} work={sendReport}>Send the report</Do>
         <Problem on={on} />
         <button type="button" className="linkbtn" onClick={() => report.current?.close()}>Not now</button>

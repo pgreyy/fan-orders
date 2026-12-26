@@ -74,7 +74,7 @@ table{width:100%;border-collapse:collapse}th{text-align:left;font-weight:600;col
 .profile{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto 1fr;gap:clamp(18px,1.6vw,34px) clamp(20px,2.4vw,52px)}.profile>.portrait{grid-row:1/span 2}.profile .all{grid-column:1/-1}.title{min-width:0}.title h1{overflow-wrap:break-word}
 .mine-page{display:grid;gap:clamp(28px,3vw,60px)}.me-top{display:grid;grid-template-columns:auto minmax(0,1fr) clamp(300px,28vw,620px);gap:clamp(18px,2.4vw,52px);align-items:start}.me-name{align-self:center;min-width:0;max-width:520px}.me-name h2{font-size:clamp(28px,3vw,60px);overflow-wrap:anywhere}.me-name .linkbtn{display:block;width:auto;padding:0;text-align:left}.me-name>.btn{width:100%;margin-top:14px}
 .numbers{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:clamp(12px,1.2vw,24px);margin:0}.numbers div{padding:18px 20px;border:2px solid var(--edge);border-radius:20px}.numbers dt{color:var(--soft)}.numbers dd{margin:4px 0 0;font:800 clamp(30px,2.6vw,56px)/1.05 var(--gabarito),sans-serif}
-.purse{padding:18px 20px;border:2px solid var(--edge);border-radius:20px}.purse>b{display:block;margin:2px 0 14px;font:800 clamp(32px,2.6vw,56px)/1.05 var(--gabarito),sans-serif;overflow-wrap:anywhere}.purse .btn{width:100%;margin-top:12px}
+.purse{padding:18px 20px;border:2px solid var(--edge);border-radius:20px}.purse>b{display:block;margin:2px 0 0;font:800 clamp(32px,2.6vw,56px)/1.05 var(--gabarito),sans-serif;overflow-wrap:anywhere}.purse .btn{width:100%;margin-top:12px}
 .news{margin:16px 0 0;padding:0;list-style:none}.news li{display:flex;flex-wrap:wrap;gap:2px 20px;justify-content:space-between;align-items:center;border-top:1px solid var(--line)}.news a{padding:12px 0}.news .new a{font-weight:700}.news small{color:var(--soft)}#news{scroll-margin-top:90px}
 
 @media(min-width:1700px){.left{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}}
@@ -98,7 +98,7 @@ table{width:100%;border-collapse:collapse}th{text-align:left;font-weight:600;col
  .o.mini-card{border:2px solid var(--edge);border-radius:20px;padding:14px 20px 14px 14px;background:var(--card);grid-template-columns:clamp(64px,5vw,110px) 1fr;gap:18px}.filters .tabs{order:0}.filters .find{order:1}.filters .cur{order:2;font-size:inherit}.page .cur select{height:50px;font-size:17px;border-width:2px;width:auto;padding:0 44px 0 14px}.page .cur::after{top:18px}.page .filters .cur select{width:100%}}
 .seg.two{grid-template-columns:1fr 1fr}
 .item{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:end}@media(max-width:560px){.item{grid-template-columns:minmax(0,1fr)}}
-.purse .cur{width:fit-content}
+.purse .cur{width:fit-content}.purse .about{margin-top:4px;color:var(--soft);font-size:17px}.purse .pay-in{display:block;margin:14px 0 6px}
 /* manage: neighbours share one height, so no gap opens beside the box */
 .manage>section{align-self:stretch}#questions~.panel{grid-column:1/-1}.qa>p{margin:10px 0 18px}
 @media(min-width:1001px){#questions~.panel .field{max-width:none}}
@@ -112,7 +112,7 @@ table{width:100%;border-collapse:collapse}th{text-align:left;font-weight:600;col
 /* phones: first screen of the home page and the header. Wider screens keep the design as it is. */
 @media(max-width:767px){
  /* --extra: what the screen has over header, gaps, words, button, characters (72.5% of the width) and scroll button. Tall screens give half of it to the top, short ones take it from the gaps */
- .hero .hold{--extra:calc(100svh - 313px - 2.1*min(34px,8.9vw) - 2.8*min(17px,4.4vw) - 72.5vw);padding-top:calc(68px + max(12px,48px + max(0px,var(--extra))*.5 + min(0px,var(--extra))*.55))}
+ .hero .hold{--extra:calc(100svh - 313px - 2.1*min(34px,8.9vw) - 2.8*min(17px,4.4vw) - 72.5vw);--was:48px + max(0px,var(--extra))*.5 + min(0px,var(--extra))*.55;padding-top:calc(68px + max(24px,var(--was) - 36px));scroll-margin-top:calc(68px + max(12px,var(--was)))}
  .hero .hold>div{width:100%}.hero h1{font-size:min(34px,8.9vw)}.hero h1 span{display:block;white-space:nowrap}.hero p{line-height:1.4}
  .on-wide,#find,#hits{display:none}.hero .on-phone span{display:block;white-space:nowrap}.hero p.on-phone{font-size:min(17px,4.4vw)}#browse{display:flex;width:min(316px,83vw);margin:clamp(12px,24px + var(--extra)*.25,24px) auto 0}
  header{gap:12px}

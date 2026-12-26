@@ -8,7 +8,7 @@ import config from "@/config/testnet.json";
 import type { Post } from "@/server/order";
 import { CurrencySelect } from "@/ui/Currency";
 import { Do, Problem, refreshOrder, useDoing } from "@/ui/Do";
-import { Parcel, Status, depositNeeded, lapsed, places, usd, type FanFacts, type OrderFacts } from "@/ui/facts";
+import { Parcel, Status, cancelCost, depositBack, depositNeeded, lapsed, places, usd, wholeRefunds, type FanFacts, type OrderFacts } from "@/ui/facts";
 import { Flat } from "@/ui/Flat";
 import { RATES, price, round } from "@/ui/money";
 import { PhotoField, type Photo } from "@/ui/PhotoField";
@@ -82,7 +82,7 @@ export function Manage({ id, title, facts: o, rows, questions, joined, serverNow
       {o.status === Status.Refunding && <Do on={on} work={async (waitingFor) => {
         for (let i = 0; i < 40; i++) if (Number(await act("orders", "refund_batch", { order_id, limit: 10 }, { waiting: waitingFor })) === Status.Refunded) break;
         await refreshOrder(id);
-      }}>Refund everyone</Do>}</>;
+      }}>Refund everyone, {show(wholeRefunds(rows.map(({ fan }) => fan)))} in all</Do>}</>;
     if (o.status === Status.Open) {
       if (now < o.deadline) return <><p className="lead">{o.units} of {places(o)} joined. Closes <When at={o.deadline} />.</p><Share path={`/orders/${id}`} title={title} className="btn red" /></>;
       const until = o.deadline + w.lock_deposit;
@@ -90,7 +90,8 @@ export function Manage({ id, title, facts: o, rows, questions, joined, serverNow
       return <><p className="lead">Lock the deposit before <When at={until} />. Then {joined} is yours to buy with.</p><CurrencySelect />
         <Do on={on} money work={async (waitingFor) => { await pay("deposit", me!.address, id, deposit - o.organiserDeposit - o.backerDeposit, currency, {}, { waiting: waitingFor }); await refreshOrder(id); }}>Lock {round(usd(deposit), currency)}</Do></>;
     }
-    if (!o.unsettled) return <><p className="lead">Every parcel is settled.</p><Do on={on} money work={send("close_order")}>Finish and get my deposit back</Do></>;
+    if (!o.unsettled) return <><p className="lead">Every parcel is settled.</p><Do on={on} money work={send("close_order")}>Finish and get {show(depositBack(o))} back</Do>
+      {show(depositBack(o)) !== show(o.organiserDeposit) && depositBack(o) < o.organiserDeposit && <p className="small">You put in {show(o.organiserDeposit)}. The rest went to fans who got their money back.</p>}</>;
     if (!o.receipt) return <><p className="lead">You have {joined} to buy with.</p><PhotoField label="Add the receipt" photos={photos} onChange={setPhotos} kind="receipt" order={id} />
       {photos.length > 0 && <Do on={on} work={proof("receipt")}>Save the receipt</Do>}</>;
     if (!o.boxConfirmed) return <><p className="lead">The box is here</p><PhotoField label="Add a photo of the box" photos={photos} onChange={setPhotos} kind="box" order={id} />
@@ -150,7 +151,7 @@ export function Manage({ id, title, facts: o, rows, questions, joined, serverNow
           {[15, 30, 60].map((m) => <option key={m} value={m}>{m} minutes</option>)}</select></label>
           <Do on={on} className="btn quiet" work={send("propose_extension", { new_ship_by: BigInt(Math.min(o.shipBy + minutes * 60, o.shipBy + w.max_extension)) })}>Ask the fans</Do>
           <p className="small">Short test times. In the real design it&apos;s up to 30 days.</p></>}
-        {!o.tracked && <Do on={on} className="linkbtn" money work={send("cancel_order")}>Cancel and give everyone their money back</Do>}
+        {!o.tracked && <Do on={on} className="linkbtn" money work={send("cancel_order")}>Cancel and give back {show(cancelCost(o))}</Do>}
       </section>}
       {running && o.extension.shipBy > 0 && !o.extension.granted && <section className="panel"><h2>More time</h2>
         <p>{o.extension.approvedUnits} of {o.units} have agreed. More than half have to.</p></section>}

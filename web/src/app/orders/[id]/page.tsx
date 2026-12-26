@@ -79,7 +79,7 @@ export default async function OrderPage({ params }: Params) {
           </section>
           <p className="fine-link"><a href={CONTRACT_LINK} target="_blank" rel="noopener">See it on Stellar</a></p>
         </div>
-        <Panel id={order.id} title={order.title} items={order.items} facts={facts} organiser={organiser} voice={voice} part={part}
+        <Panel id={order.id} title={order.title} items={order.items} facts={facts} organiser={organiser} voice={voice} part={part} fans={order.fans}
           parcel={parcel ? { carrier: parcel.carrier, number: parcel.number } : null} waiting={waiting} serverNow={now} />
       </div>
       <Footer />

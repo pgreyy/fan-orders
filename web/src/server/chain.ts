@@ -54,7 +54,8 @@ function toOrder(id: string, o: any): OrderFacts {
     depositLeft: Number(o.deposit_left), waitingPurchase: Number(o.waiting_purchase),
     unsettled: o.unsettled, settled: o.settled, tracked: o.tracked, postageOutstanding: o.postage_outstanding,
     postageReleased: Number(o.postage_released), completedParcels: o.completed_parcels,
-    refundReason: Number(o.refund_reason), defaultScanning: o.default_scanning,
+    refundReason: Number(o.refund_reason), defaultScanning: o.default_scanning, defaultedAt: Number(o.defaulted_at),
+    held: Number(o.money_in - o.money_out), backerRewards: Number(o.backer_rewards),
     receipt: hex(o.receipt_hash), boxPhoto: hex(o.box_photo_hash), boxConfirmed: o.box_confirmed,
     extension: {
       shipBy: Number(o.extension.new_ship_by), approvedUnits: o.extension.approved_units, granted: o.extension.granted,
@@ -68,6 +69,7 @@ const toFan = (address: string, f: any): FanFacts => ({
   postageRequestedAt: Number(f.postage_requested_at), postagePaid: f.postage_paid, postageReleased: f.postage_released,
   parcel: Number(f.parcel), trackingHash: hex(f.tracking_hash), trackedAt: Number(f.tracked_at), deliveredAt: Number(f.delivered_at),
   disputedAt: Number(f.disputed_at), approvedExtension: f.approved_extension, refunded: Number(f.refunded),
+  shippingReceived: Number(f.shipping_received),
 });
 
 /** Straight from the chain, never cached. */

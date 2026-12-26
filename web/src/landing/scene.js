@@ -188,12 +188,17 @@ const tallest=ids=>.17+Math.max(...ids.flatMap(id=>ART.s[id].p.map(p=>(444-p[1])
 /** `line` turns a height and a depth into a place on the screen. The last row ends 20px below the button. */
 function seatBack(line,end,wide){
   back.forEach(o=>{o.seat=null});
-  const start=line(tallest(rest.slice(9,19).map(i=>'f'+i)),-21);
+  const ids=(a,b)=>tallest(rest.slice(a,b).map(i=>'f'+i)), front=line(ids(0,9),-14), start=line(ids(9,19),-21);
   const step=(row,z,y)=>{const H=tallest(row.map(o=>o.id));let lo=-9,hi=20;for(let i=0;i<24;i++){const m=(lo+hi)/2;if(line(H+m,z)>y)lo=m;else hi=m}return lo};
   const put=(row,z,up,half)=>{const gap=Math.max(2.3,wide(z)/9.4);row.forEach((o,k)=>{o.seat=[(k-4.5)*gap+half*gap+((k*7)%3-1)*.1,z,up]})};
-  const far=step(ROWS[1],-35,end), near=step(ROWS[0],-28,(start+end)/2);
-  if(far>=0&&near>=0){put(ROWS[0],-28,near,.25);put(ROWS[1],-35,far,-.25)}
-  else{const one=step(ROWS[0],-28,end);if(one>=0)put(ROWS[0],-28,one,.25)}
+  // the row at -21 and the ones behind it share the height above the row at -14 evenly, so every row shows the same part of its faces
+  const near=rest.slice(9,19), lift=up=>near.forEach(i=>{GROUP[i].length=2;if(up>0)GROUP[i].push(up)});
+  for(const n of[2,1,0]){
+    const first=Math.min(start,front+(end-front)/(n+1)), ups=ROWS.slice(0,n).map((r,k)=>step(r,-28-7*k,first+(end-first)*(k+1)/n));
+    if(ups.some(up=>up<0))continue;
+    lift(first<start?step(near.map(i=>({id:'f'+i})),-21,first):0);ups.forEach((up,k)=>put(ROWS[k],-28-7*k,up,k%2?-.25:.25));
+    break;
+  }
 }
 /** Backs the camera away until the group and the whole box fit between the Browse orders button and the scroll button. */
 function groupKey(K){
@@ -202,7 +207,9 @@ function groupKey(K){
   add('mina',MX,TOP+.02,MZ,1.18);for(const i in FRONT)add('f'+i,FRONT[i][0],.17,FRONT[i][1],1);
   add(youLook,YOU.x,.17,YOU.z,1.06);
   const hint=$('hint'),floor=document.querySelector('.hero .hold').offsetHeight-(hint.offsetHeight?hint.offsetHeight+14:0);
-  const top=Math.min($('browse').getBoundingClientRect().bottom+scrollY+10,floor-120);
+  // the words and the button stand higher than the group was fitted to, by this much. The group keeps its size and place
+  const pad=getComputedStyle(document.querySelector('.hero .hold')), raised=parseFloat(pad.scrollMarginTop)-parseFloat(pad.paddingTop);
+  const top=Math.min($('browse').getBoundingClientRect().bottom+scrollY+raised+10,floor-120);
   const t=V(0,2.4,.5),u=V(0,.22,1).normalize(),eye=new T.PerspectiveCamera(28,w/h,1,160),q=V(0,0,0);let l,r,a,b,D=12;
   for(;D<120;D*=1.015){
     eye.position.copy(t).addScaledVector(u,D);eye.lookAt(t);eye.updateMatrixWorld();l=a=1e9;r=b=-1e9;

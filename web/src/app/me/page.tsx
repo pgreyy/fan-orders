@@ -9,7 +9,7 @@ import { Parcel, Status, lapsed, usd, type FanFacts, type OrderFacts } from "@/u
 import { Flat } from "@/ui/Flat";
 import { Footer } from "@/ui/Footer";
 import { MiniCard } from "@/ui/MiniCard";
-import { RATES, plain, price } from "@/ui/money";
+import { CURRENCIES, price, type Currency } from "@/ui/money";
 import { When } from "@/ui/When";
 import { ItsMe } from "../orders/[id]/manage/ItsMe";
 import { SeenNews } from "./SeenNews";
@@ -46,11 +46,11 @@ export default async function MePage() {
     <main className="page"><div className="wide empty"><Flat id="you" /><h1>My orders</h1><p>Make your stand first. It takes a name, then Google or your fingerprint, face or screen lock.</p>
       <a className="btn red" href="/#start">Sign up</a></div><Footer /></main>
   );
-  const [rows, dollars, own, news, releases, [faucet]] = await Promise.all([
+  const [rows, held, news, releases, [faucet]] = await Promise.all([
     sql`select o.*, i.name as short, o.organiser = ${me.address} as mine from orders o
       left join order_items i on i.order_id = o.id and i.position = 0
       where o.organiser = ${me.address} or exists (select 1 from members m where m.order_id = o.id and m.person = ${me.address}) order by o.id desc limit 100`,
-    balanceOf(me.address, "USD"), currency === "USD" ? 0 : balanceOf(me.address, currency),
+    Promise.all((Object.keys(CURRENCIES) as Currency[]).map(async (code) => ({ code, amount: await balanceOf(me.address, code) }))),
     proven === me.address ? sql`select id, body, href, seen, extract(epoch from created_at)::int as at from news where person = ${me.address} order by created_at desc limit 30` : null,
     sql`select id, title, art, photos, extract(epoch from opens_on)::int as opens from releases where organiser = ${me.address} and order_id is null and not hidden`,
     sql`select last_at > now() - interval '1 day' as today from faucet where person = ${me.address}`,
@@ -66,11 +66,10 @@ export default async function MePage() {
   });
   const due = releases.filter((row) => row.opens <= now);
   const none = !rows.length && !due.length;
-  const total = currency === "USD" ? price(usd(dollars), "USD") : plain(usd(own) + usd(dollars) * RATES[currency], currency);
   return (
     <main className="page">
       <div className="wide mine-page">
-        <Mine name={me.name} look={me.look} total={total} dollars={dollars} faucetUsed={!!faucet?.today} />
+        <Mine name={me.name} look={me.look} held={held} faucetUsed={!!faucet?.today} />
         <div className="col">
           <h1>My orders</h1>
           {none ? <div className="panel empty"><h2>You haven&apos;t joined anything yet.</h2><Link className="btn red" href="/orders">See what&apos;s open</Link></div>
