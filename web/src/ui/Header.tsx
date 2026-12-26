@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { goBack, useSession } from "../client/session";
 import { Flat } from "./Flat";
 import { Logo } from "./Logo";
+import { Row } from "./MenuIcons";
 
 function useMode() {
   const [night, setNight] = useState(false);
@@ -27,12 +28,12 @@ const ModeButton = ({ night, change }: Mode) => (
   </button>
 );
 
-/** The same four links in the bar and in the menu. The last two are places on the home page. */
-const Links = ({ close }: { close?: () => void }) => <>
-  <Link href="/orders" onClick={close}>Browse orders</Link>
-  <Link href="/start" onClick={close}>Run an order</Link>
-  <a href="/#story" onClick={close}>How it works</a>
-  <a href="/#questions" onClick={close}>Questions</a>
+/** The same four links in the bar and in the menu, where they have icons. The last two are places on the home page. */
+const Links = () => <>
+  <Link href="/orders">Browse orders</Link>
+  <Link href="/start">Run an order</Link>
+  <a href="/#story">How it works</a>
+  <a href="/#questions">Questions</a>
 </>;
 
 /** Below 1024px: the three lines and the panel under the header. */
@@ -43,6 +44,7 @@ function Menu({ night, change }: Mode) {
     try { goBack(await signIn(), router.push); } catch (error) { say((error as Error).message); }
   };
   const [open, setOpen] = useState(false), box = useRef<HTMLDivElement>(null), button = useRef<HTMLButtonElement>(null);
+  const close = () => setOpen(false), here = (page: string) => path === page ? "page" as const : undefined;
   useEffect(() => setOpen(false), [path]);
   useEffect(() => {
     if (!open) return;
@@ -57,10 +59,14 @@ function Menu({ night, change }: Mode) {
       <button ref={button} type="button" className={open ? "lines x" : "lines"} onClick={() => setOpen(!open)}
         aria-expanded={open} aria-controls="menu" aria-label={open ? "Close menu" : "Open menu"}><i /><i /><i /></button>
       <nav id="menu" hidden={!open} aria-label="Menu">
-        <Links close={() => setOpen(false)} />
-        <button type="button" role="switch" aria-checked={night} onClick={change}>Dark mode<i className="switch" /></button>
-        {me ? <button type="button" onClick={() => { setOpen(false); void signOut(); }}>Sign out of this device</button>
-          : <button type="button" onClick={logIn}>Log in</button>}
+        <Link href="/orders" onClick={close} aria-current={here("/orders")}><Row icon="orders">Browse orders</Row></Link>
+        <Link href="/start" onClick={close} aria-current={here("/start")}><Row icon="run">Run an order</Row></Link>
+        <a href="/#story" onClick={close}><Row icon="how">How it works</Row></a>
+        <a href="/#questions" onClick={close}><Row icon="questions">Questions</Row></a>
+        <hr />
+        <button type="button" role="switch" aria-checked={night} onClick={change}><Row icon={night ? "sun" : "moon"}>Dark mode</Row><i className="switch" /></button>
+        {me ? <button type="button" onClick={() => { setOpen(false); void signOut(); }}><Row icon="out">Sign out of this device</Row></button>
+          : <button type="button" onClick={logIn}><Row icon="in">Log in</Row></button>}
       </nav>
     </div>
   );

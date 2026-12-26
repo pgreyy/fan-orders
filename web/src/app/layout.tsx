@@ -15,7 +15,7 @@ export const metadata: Metadata = {
   openGraph: { siteName: "Kachee", type: "website", locale: "en", description },
   twitter: { card: "summary_large_image" },
 };
-export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#B4D5F7" };
+export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover", themeColor: "#B4D5F7" };
 
 /** Puts the remembered mode on before anything is drawn. */
 const MODE = "try{document.documentElement.dataset.mode=localStorage.getItem('kachee-mode')==='dark'?'dark':'light'}catch{document.documentElement.dataset.mode='light'}";
