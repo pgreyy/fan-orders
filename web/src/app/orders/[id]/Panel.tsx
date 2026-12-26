@@ -13,7 +13,7 @@ import { Do, Problem, refreshOrder, useDoing } from "@/ui/Do";
 import {
   Parcel, Status, depositRefund, lapsed, lateRefunds, least, paidIn, placesLeft, quote, shippingOwed, usd, wholeRefund, wholeRefunds, type FanFacts, type OrderFacts,
 } from "@/ui/facts";
-import { MONEY_WORD, dollarsNote, payDollars, price, usesDollars, type Purse } from "@/ui/money";
+import { MONEY_WORD, atLeast, dollarsNote, payDollars, price, usesDollars, type Purse } from "@/ui/money";
 import { Share } from "@/ui/Share";
 import { When } from "@/ui/When";
 import { useNow } from "@/ui/useNow";
@@ -187,7 +187,7 @@ export function Panel({ id, title, items, facts: o, organiser, voice, part, fans
           <div><dt>Home postage, paid later</dt><dd>at most {show(o.maxPostage)}</dd></div>
         </dl>
         {(o.status === Status.Open || (o.status === Status.Active && o.unsettled > 0)) &&
-          <><p className="back">At least {cash(least(o, counts))} back if {voice.they} {voice.vanishes}</p>{about(least(o, counts))}</>}
+          <p className="back">{atLeast(usd(least(o, counts)), currency)} if {voice.they} {voice.vanishes}</p>}
         <div ref={bar} className={joining ? "next slim" : "next"}><b className="bar-price">{show(q.total)}</b>{next()}<Problem on={on} /></div>
         <Share path={`/orders/${id}`} title={title} className="linkbtn" />
       </div>

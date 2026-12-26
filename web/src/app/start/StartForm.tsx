@@ -9,7 +9,7 @@ import { left } from "@/landing/cards";
 import { Do, Problem, useDoing } from "@/ui/Do";
 import { depositBpsFor, depositNeeded, quote, usd, type RecordFacts } from "@/ui/facts";
 import { Flat } from "@/ui/Flat";
-import { price, round } from "@/ui/money";
+import { atLeast, price, round } from "@/ui/money";
 import { PhotoField, type Photo } from "@/ui/PhotoField";
 import { Share } from "@/ui/Share";
 import { day } from "@/ui/when";
@@ -140,7 +140,7 @@ export function StartForm({ record, lockDeposit, from, draft }: {
       </div>
       <aside className="preview"><article className="o tall"><div className="pic portrait"><Flat id={from?.art} photo={photos[0]?.url} /></div>
         <h3>{title || "Your order"}</h3><p>{later ? `From ${city || "Seoul"}${opens ? `. Opens ${day(new Date(opens).getTime() / 1000)}` : ""}` : `From ${city || "Seoul"}${spots ? `. ${left(spots)} of ${spots}` : ""}`}</p>
-        {one.purchase > 0 && <div className="price"><b>{show(one.total)}</b><span>At least {price(usd(Math.floor((one.purchase * bps) / 10_000) + one.fee + one.appFee), "USD")} back</span></div>}</article></aside>
+        {one.purchase > 0 && <div className="price"><b>{show(one.total)}</b><span>{atLeast(usd(Math.floor((one.purchase * bps) / 10_000) + one.fee + one.appFee), currency)}</span></div>}</article></aside>
     </div>
   );
 }

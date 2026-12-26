@@ -64,3 +64,5 @@ export const usesDollars = (purse: Purse | null, dollars: number, code: Currency
   !!purse && code !== "USD" && purse.code === code && purse.own < Math.ceil(dollars * RATES[code] - 0.001) && purse.dollars >= dollars;
 export const dollarsNote = (code: Currency) => `You don't have enough ${MONEY_WORD[code]}, so this uses your dollars.`;
 export const payDollars = (dollars: number) => `Pay ${price(dollars / 1e7, "USD")} from your dollars`;
+/** The least that comes back, next to a price in the same currency. It arrives in dollars, so other currencies say "about". */
+export const atLeast = (dollars: number, code: Currency) => `At least ${code === "USD" ? "" : "about "}${price(dollars, code)} back`;
