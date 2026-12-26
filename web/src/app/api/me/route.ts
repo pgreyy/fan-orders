@@ -64,6 +64,7 @@ export const PUT = route(async (request) => {
   const address = await mustBeSignedIn();
   const body = await request.json();
   if (isCurrency(body.currency)) await sql`update people set currency = ${body.currency} where address = ${address}`;
+  if (isCurrency(body.receive)) await sql`update people set receive = ${body.receive} where address = ${address}`;
   if (body.name !== undefined || body.look !== undefined) {
     if (!isLook(body.look)) throw new Refused("Check what you typed and try again.");
     await sql`update people set name = ${text(body.name, 14)}, look = ${body.look} where address = ${address}`;

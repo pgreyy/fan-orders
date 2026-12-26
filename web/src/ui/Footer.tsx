@@ -19,6 +19,5 @@ export const Footer = () => (
       </nav>
     </div>
     <FooterFans />
-    <p className="foot-line">Test version on Stellar testnet</p>
   </footer>
 );

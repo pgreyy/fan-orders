@@ -11,7 +11,7 @@ import { sql } from "./db";
 import { photoUrl } from "./photos";
 import { signedIn } from "./session";
 
-export interface Person { address: string; name: string; look: string; currency: Currency }
+export interface Person { address: string; name: string; look: string; currency: Currency; /** What refunds are changed to when they collect them. */ receive: Currency }
 
 export const getCurrency = cache(async (): Promise<Currency> => {
   const chosen = (await cookies()).get("kachee-currency")?.value;
@@ -19,7 +19,7 @@ export const getCurrency = cache(async (): Promise<Currency> => {
 });
 
 export const personAt = cache(async (address: string): Promise<(Person & { since: Date }) | null> => {
-  const [row] = await sql`select address, name, look, currency, created_at as since from people where address = ${address}`;
+  const [row] = await sql`select address, name, look, currency, receive, created_at as since from people where address = ${address}`;
   return (row as (Person & { since: Date }) | undefined) ?? null;
 });
 

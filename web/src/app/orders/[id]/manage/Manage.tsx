@@ -2,7 +2,7 @@
 import { useState, type ReactNode } from "react";
 import { act } from "@/client/account";
 import { api } from "@/client/api";
-import { pay } from "@/client/money";
+import { changesItself, collect, pay } from "@/client/money";
 import { useSession } from "@/client/session";
 import config from "@/config/testnet.json";
 import type { Post } from "@/server/order";
@@ -10,7 +10,7 @@ import { CurrencySelect } from "@/ui/Currency";
 import { Do, Problem, refreshOrder, useDoing } from "@/ui/Do";
 import { Parcel, Status, cancelCost, depositBack, depositNeeded, lapsed, places, usd, wholeRefunds, type FanFacts, type OrderFacts } from "@/ui/facts";
 import { Flat } from "@/ui/Flat";
-import { RATES, dollarsNote, payDollars, price, round, usesDollars, type Purse } from "@/ui/money";
+import { RATES, arrives, dollarsNote, inCurrency, payDollars, price, round, usesDollars, type Currency, type Purse } from "@/ui/money";
 import { PhotoField, type Photo } from "@/ui/PhotoField";
 import { Share } from "@/ui/Share";
 import { When } from "@/ui/When";
@@ -24,10 +24,10 @@ const STATE = ["Waiting", "Posted", "Reported", "Arrived", "Refunded", "Postage 
 const bytes = (hex: string) => new Uint8Array(hex.match(/../g)!.map((pair) => parseInt(pair, 16)));
 const groups = <T,>(list: T[], size: number) => Array.from({ length: Math.ceil(list.length / size) }, (_, i) => list.slice(i * size, (i + 1) * size));
 
-export function Manage({ id, title, facts: o, rows, questions, joined, purse, serverNow, children }: {
-  id: string; title: string; facts: OrderFacts; rows: Row[]; questions: Post[]; joined: string; purse: Purse | null; serverNow: number; children: ReactNode;
+export function Manage({ id, title, facts: o, rows, questions, joined, purse, receive, serverNow, children }: {
+  id: string; title: string; facts: OrderFacts; rows: Row[]; questions: Post[]; joined: string; purse: Purse | null; receive: Currency; serverNow: number; children: ReactNode;
 }) {
-  const { me, currency } = useSession(), on = useDoing(), w = config.windows, order_id = BigInt(id);
+  const { me, currency, say } = useSession(), on = useDoing(), w = config.windows, order_id = BigInt(id);
   const now = useNow(serverNow);
   const [photos, setPhotos] = useState<Photo[]>([]);
   const max = usd(o.maxPostage) * RATES[currency];
@@ -94,8 +94,13 @@ export function Manage({ id, title, facts: o, rows, questions, joined, purse, se
         <Do on={on} money={!inDollars} work={async (waitingFor) => { await pay("deposit", me!.address, id, owed, inDollars ? "USD" : currency, {}, { waiting: waitingFor }); await refreshOrder(id); }}>{inDollars ? payDollars(owed) : `Lock ${round(usd(deposit), currency)}`}</Do>
         {inDollars && <p className="small">{dollarsNote(currency)}</p>}</>;
     }
-    if (!o.unsettled) return <><p className="lead">Every parcel is settled.</p><Do on={on} work={send("close_order")}>Finish and get {cash(depositBack(o))} back</Do>{about(depositBack(o))}
-      {cash(depositBack(o)) !== cash(o.organiserDeposit) && depositBack(o) < o.organiserDeposit && <p className="small">You put in {cash(o.organiserDeposit)}. The rest went to fans who got their money back.</p>}</>;
+    if (!o.unsettled) { const itself = changesItself(me?.address, receive, false); return <><p className="lead">Every parcel is settled.</p><Do on={on} work={async (waitingFor) => {
+        const done = await collect(me!.address, receive, false, { waiting: waitingFor }, (hints) => act("orders", "close_order", { order_id }, hints));
+        if (done.failed) say("Your deposit is back, in dollars. It couldn't be changed.");
+        await refreshOrder(id);
+      }}>Finish and get {itself ? arrives(Number(inCurrency(BigInt(depositBack(o)), receive)), receive) : cash(depositBack(o))} back</Do>
+      {itself ? <p className="small">That&apos;s {cash(depositBack(o))}, changed for you.</p> : about(depositBack(o))}
+      {cash(depositBack(o)) !== cash(o.organiserDeposit) && depositBack(o) < o.organiserDeposit && <p className="small">You put in {cash(o.organiserDeposit)}. The rest went to fans who got their money back.</p>}</>; }
     if (!o.receipt) return <><p className="lead">You have {joined} to buy with.</p><PhotoField label="Add the receipt" photos={photos} onChange={setPhotos} kind="receipt" order={id} />
       {photos.length > 0 && <Do on={on} work={proof("receipt")}>Save the receipt</Do>}</>;
     if (!o.boxConfirmed) return <><p className="lead">The box is here</p><PhotoField label="Add a photo of the box" photos={photos} onChange={setPhotos} kind="box" order={id} />

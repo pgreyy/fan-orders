@@ -66,3 +66,11 @@ export const dollarsNote = (code: Currency) => `You don't have enough ${MONEY_WO
 export const payDollars = (dollars: number) => `Pay ${price(dollars / 1e7, "USD")} from your dollars`;
 /** The least that comes back, next to a price in the same currency. It arrives in dollars, so other currencies say "about". */
 export const atLeast = (dollars: number, code: Currency) => `At least ${code === "USD" ? "" : "about "}${price(dollars, code)} back`;
+/** Dollars on the chain in another currency, rounded down like the exchange does. */
+export const inCurrency = (dollars: bigint, code: Currency) => (dollars * BigInt(Math.round(RATES[code] * 1e7))) / 10_000_000n;
+/** Money that arrives, never shown as more than it is. */
+export const arrives = (amount: number, code: Currency) => {
+  const step = WHOLE.has(code) ? 1e7 : 1e5;
+  return new Intl.NumberFormat("en", { style: "currency", currency: code, currencyDisplay: "narrowSymbol", maximumFractionDigits: WHOLE.has(code) ? 0 : 2 })
+    .format((Math.floor(amount / step) * step) / 1e7);
+};

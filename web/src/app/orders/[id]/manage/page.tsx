@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { purseOf } from "@/server/chain";
 import { sql } from "@/server/db";
 import { loadOrder, posts } from "@/server/order";
-import { getCurrency } from "@/server/queries";
+import { getCurrency, personAt } from "@/server/queries";
 import { unseal } from "@/server/seal";
 import { signedIn } from "@/server/session";
 import { Status, usd } from "@/ui/facts";
@@ -35,7 +35,7 @@ export default async function ManagePage({ params }: { params: Promise<{ id: str
     facts.status === Status.Active || facts.status === Status.Defaulted
       ? sql`select person, sealed from addresses where order_id = ${order.id}` : Promise.resolve([]),
     posts(order.id, ["question"]), posts(order.id, ["report"]), getCurrency()]);
-  const purse = facts.status === Status.Open ? await purseOf(me, currency) : null;
+  const purse = facts.status === Status.Open ? await purseOf(me, currency) : null, person = await personAt(me);
   const rows: Row[] = fans.map((fan) => {
     const person = people.find((p) => p.address === fan.address), parcel = parcels.find((p) => p.person === fan.address);
     const box = sealed.find((s) => s.person === fan.address);
@@ -53,7 +53,7 @@ export default async function ManagePage({ params }: { params: Promise<{ id: str
       <div className="wide">
         <p><Link href={`/orders/${order.id}`}>{order.title}</Link></p>
         <Manage id={order.id} title={order.title} facts={facts} rows={rows} questions={questions}
-          purse={purse} joined={price(usd(facts.purchase), currency)} serverNow={Math.floor(Date.now() / 1000)}>
+          purse={purse} receive={person?.receive ?? "USD"} joined={price(usd(facts.purchase), currency)} serverNow={Math.floor(Date.now() / 1000)}>
           <TheBox facts={facts} name={order.organiser.name} voice={order.voice} currency={currency} />
           <Steps facts={facts} now={Math.floor(Date.now() / 1000)} />
         </Manage>

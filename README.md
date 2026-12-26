@@ -20,7 +20,7 @@ Group orders for fans, with a deposit from the organiser. Live at [kachee.greyy.
 | Fingerprint, face or screen lock accounts | Each person gets a smart account controlled by a passkey, made with the [Smart Account Kit](https://github.com/stellar/smart-account-kit). There is no seed phrase. |
 | Google accounts | People who log in with Google get a normal Stellar account. [Privy](https://www.privy.io) holds its key, and only the person's own login can sign with it. The site checks Privy's login token on its server and shows the exact amount before money moves. |
 | Sponsored fees | The site sends signed calls through [OpenZeppelin Channels](https://docs.openzeppelin.com/relayer/guides/stellar-channels-guide), which pays the network fee, so nobody needs XLM. The relay route only accepts new passkey accounts and calls to the two Kachee contracts, signed by a contract account or by a Google user's account that the site made. |
-| [exchange](contracts/exchange) contract | Swaps test naira, euros, pounds, pesos, reais, won or yen for test dollars and joins the order in the same transaction, with one fingerprint, face or screen lock check, or one confirm step for Google accounts. Refunds arrive in test dollars. |
+| [exchange](contracts/exchange) contract | Swaps test naira, euros, pounds, pesos, reais, won or yen for test dollars and joins the order in the same transaction, with one fingerprint, face or screen lock check, or one confirm step for Google accounts. Refunds arrive in test dollars. The site can change them to another currency in a second transaction right after. |
 | [control-account](contracts/control-account) contracts | Hold post-quantum ML-DSA-65 keys for the attestor and the resolver. |
 
 The contract addresses the site uses are in [web/src/config/testnet.json](web/src/config/testnet.json).
@@ -154,7 +154,7 @@ If the token refuses a payment to one account, the amount is kept as a credit th
 - The function list of a control-account is a list of names. It does not tie the active key to one fan-orders contract.
 - The contracts are unaudited and run on testnet only.
 - The exchange uses fixed rates and test tokens that the site hands out for free. It is not a market.
-- The website shows contract data. Photos, updates, questions, names and delivery addresses live in its database, and addresses are encrypted there.
+- The website shows contract data. Photos, updates, questions, names and delivery addresses live in its database, and addresses are encrypted there, both the one on each order and the one a person saves for next time.
 - A passkey is tied to this site's address and to the device or password manager that keeps it. Kachee has no way to recover a lost one.
 - Privy holds the keys for Google accounts. Someone who loses their Google account, or whose Google account is taken over, loses control of that Kachee account too.
 - Google login tokens are kept in the browser's storage, where a script running on the page could read them. Before real money is used, turn on Privy's HttpOnly cookies for the site's own domain, and make the server read the login from that cookie.

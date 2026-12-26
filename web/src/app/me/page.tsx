@@ -12,6 +12,8 @@ import { MiniCard } from "@/ui/MiniCard";
 import { CURRENCIES, price, type Currency } from "@/ui/money";
 import { When } from "@/ui/When";
 import { ItsMe } from "../orders/[id]/manage/ItsMe";
+import { savedAddress } from "@/server/address";
+import { Address } from "./Address";
 import { SeenNews } from "./SeenNews";
 import { Mine } from "./Mine";
 
@@ -44,9 +46,9 @@ export default async function MePage() {
   const [me, proven, currency] = await Promise.all([viewer(), signedIn(), getCurrency()]);
   if (!me) return (
     <main className="page"><div className="wide empty"><Flat id="you" /><h1>My orders</h1><p>Make your stand first. It takes a name, then Google or your fingerprint, face or screen lock.</p>
-      <a className="btn red" href="/#start">Sign up</a></div><Footer /></main>
+      <a className="btn red" href="/#start">Sign up</a><p className="small">Test version: play money</p></div><Footer /></main>
   );
-  const [rows, held, news, releases, [faucet]] = await Promise.all([
+  const [rows, held, news, releases, [faucet], address] = await Promise.all([
     sql`select o.*, i.name as short, o.organiser = ${me.address} as mine from orders o
       left join order_items i on i.order_id = o.id and i.position = 0
       where o.organiser = ${me.address} or exists (select 1 from members m where m.order_id = o.id and m.person = ${me.address}) order by o.id desc limit 100`,
@@ -54,6 +56,7 @@ export default async function MePage() {
     proven === me.address ? sql`select id, body, href, seen, extract(epoch from created_at)::int as at from news where person = ${me.address} order by created_at desc limit 30` : null,
     sql`select id, title, art, photos, extract(epoch from opens_on)::int as opens from releases where organiser = ${me.address} and order_id is null and not hidden`,
     sql`select last_at > now() - interval '1 day' as today from faucet where person = ${me.address}`,
+    proven === me.address ? savedAddress(proven) : null,
   ]);
   const ids = rows.map((row) => String(row.id)), now = Math.floor(Date.now() / 1000);
   const [facts, parts] = await Promise.all([getOrders(ids), fresh.parts(me.address, ids)]);
@@ -69,7 +72,7 @@ export default async function MePage() {
   return (
     <main className="page">
       <div className="wide mine-page">
-        <Mine name={me.name} look={me.look} held={held} faucetUsed={!!faucet?.today} />
+        <Mine name={me.name} look={me.look} held={held} receive={me.receive} faucetUsed={!!faucet?.today} />
         <div className="col">
           <h1>My orders</h1>
           {none ? <div className="panel empty"><h2>You haven&apos;t joined anything yet.</h2><Link className="btn red" href="/orders">See what&apos;s open</Link></div>
@@ -80,6 +83,10 @@ export default async function MePage() {
                   {soon.map((row) => <MiniCard key={`r${row.id}`} o={{ id: String(row.id), title: row.title, art: row.art, photo: null }} line="It's time to open it" href={`/start?release=${row.id}`} />)}
                   {groups[group].map(({ row, o, line }) => <MiniCard key={o.id} o={listed(row, o)} line={line} href={row.mine ? `/orders/${o.id}/manage` : undefined} />)}</div></section>);
             })}
+          <section id="address"><h2>Your address</h2>
+            {proven === me.address ? <Address saved={address} />
+              : <div className="panel"><p>Your address opens once you confirm it&apos;s you.</p><ItsMe /></div>}
+          </section>
           <section id="news"><h2>News</h2>
             {news === null ? <div className="panel"><p>Your news opens once you confirm it&apos;s you.</p><ItsMe /></div>
               : news.length ? <><SeenNews /><ul className="news">{news.map((item) => <li key={item.id} className={item.seen ? "" : "new"}><Link href={item.href}>{item.body}</Link><small><When at={item.at} /></small></li>)}</ul></>

@@ -81,6 +81,7 @@ export default async function Home() {
 <label htmlFor="name">Your name</label><input id="name" maxLength={14} autoComplete="off" placeholder="What should fans call you?" required />
 <button className="btn line" id="google"><Google />Continue with Google</button>
 <button className="btn line" id="sign"><Finger />Use fingerprint, face or screen lock</button>
+<p className="small">Test version: play money</p>
 <button className="linkbtn" type="button" id="already">Already signed up? Log in</button>
 </form>
 <div id="made" hidden aria-live="polite"><h2 id="hi">You&apos;re in</h2><p>Your stand is on the table. Pick the order you want to join first.</p><div className="row"><Link className="btn red" id="toOrders" href="/orders">Find your first order</Link></div><button className="linkbtn" id="again" type="button">Change my stand</button></div>

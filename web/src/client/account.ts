@@ -7,7 +7,7 @@ import config from "../config/testnet.json";
 import { Cancelled, Say, orCancelled } from "./api";
 import { confirmMoney } from "./Confirm";
 import { NOTHING_MOVED, explain } from "./errors";
-import { movesOf } from "./moves";
+import { movesOf, type Moves } from "./moves";
 import { person, usesGoogle } from "./who";
 
 const NOBODY = "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF";
@@ -113,7 +113,11 @@ export async function quoteIn(currency: keyof typeof config.tokens, usd: bigint)
 const invocations = (node: xdr.SorobanAuthorizedInvocation): number =>
   1 + node.subInvocations.reduce((n, sub) => n + invocations(sub), 0);
 
-export interface Hints { waiting?: () => void; at?: string; short?: () => Promise<string | undefined> }
+export interface Hints {
+  waiting?: () => void; at?: string; short?: () => Promise<string | undefined>;
+  /** Gets the exact money this call moves before it is signed. `ask` is the usual confirm step, which only Google users have. */
+  approve?: (moves: Moves, ask: () => Promise<void>) => Promise<void>;
+}
 
 /** Calls one of our contracts for this person: one fingerprint, or one confirm step for Google users, then waits until it is certain. */
 export async function act(on: keyof typeof specs, name: string, args: object, hints: Hints = {}): Promise<unknown> {
@@ -133,11 +137,11 @@ export async function act(on: keyof typeof specs, name: string, args: object, hi
   }
 
   let until = 0;
-  if (google) {
-    const moves = movesOf(events, person()!);
+  if (google || hints.approve) {
+    const moves = movesOf(events, person()!), ask = async () => { if (google) await confirmMoney(moves); };
     // Never sign a payment whose amount could not be shown.
     if (!events.length && entries.some((entry) => entry.rootInvocation.subInvocations.length)) throw new Say(NOTHING_MOVED);
-    await confirmMoney(moves);
+    await (hints.approve ? hints.approve(moves, ask) : ask());
   }
   if (entries.length && google) {
     const { signEntries } = await import("./google");

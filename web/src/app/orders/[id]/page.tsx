@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { savedAddress } from "@/server/address";
 import { purseOf } from "@/server/chain";
 import { loadOrder, posts } from "@/server/order";
 import { getCurrency, viewer } from "@/server/queries";
@@ -36,13 +37,15 @@ export default async function OrderPage({ params }: Params) {
   // The readable number is only for this fan, so it needs the fingerprint and not just the hint.
   const [parcel] = part && proven === me?.address
     ? await sql`select carrier, number from parcels where order_id = ${order.id} and person = ${proven}` : [];
-  const now = Math.floor(Date.now() / 1000), purse = me ? await purseOf(me.address, currency) : null;
+  const now = Math.floor(Date.now() / 1000);
+  const [purse, saved] = await Promise.all([me ? purseOf(me.address, currency) : null, me && proven === me.address ? savedAddress(proven) : null]);
   const waiting = order.fans.find((fan) => fan.parcel === 0 && !(fan.postageRequestedAt && !fan.postagePaid))?.address ?? null;
   const [first, ...more] = order.photos, joined = places(facts) - placesLeft(facts);
   return (
     <main className="page">
-      <div className="wide one">
-        <div className="left">
+      <Panel id={order.id} title={order.title} items={order.items} facts={facts} organiser={organiser} voice={voice} part={part} fans={order.fans} purse={purse}
+          parcel={parcel ? { carrier: parcel.carrier, number: parcel.number } : null} waiting={waiting} serverNow={now}
+        receive={me?.receive ?? "USD"} saved={saved} proven={!!me && proven === me.address}>
           <section className="head">
             <div className="pic band portrait"><Flat id={order.art} photo={order.art ? null : first} label={order.title} /></div>
             <div className="title">
@@ -79,10 +82,7 @@ export default async function OrderPage({ params }: Params) {
             <AskQuestion id={order.id} own={me?.address === organiser.address} name={organiser.name} />
           </section>
           <p className="fine-link"><a href={CONTRACT_LINK} target="_blank" rel="noopener">See it on Stellar</a></p>
-        </div>
-        <Panel id={order.id} title={order.title} items={order.items} facts={facts} organiser={organiser} voice={voice} part={part} fans={order.fans} purse={purse}
-          parcel={parcel ? { carrier: parcel.carrier, number: parcel.number } : null} waiting={waiting} serverNow={now} />
-      </div>
+      </Panel>
       <Footer />
     </main>
   );

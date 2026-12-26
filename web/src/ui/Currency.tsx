@@ -4,8 +4,8 @@ import { useSession } from "../client/session";
 import { CURRENCIES, SYMBOLS, type Currency } from "./money";
 
 /** On phones the closed box shows only the symbol, and the open list has it in front of the names. */
-export function CurrencySelect({ id, label = "Currency" }: { id?: string; label?: string }) {
-  const { currency, setCurrency } = useSession();
+export function CurrencySelect({ id, label = "Currency", value, onPick }: { id?: string; label?: string; value?: Currency; onPick?: (code: Currency) => void }) {
+  const session = useSession(), currency = value ?? session.currency, setCurrency = onPick ?? session.setCurrency;
   const [phone, setPhone] = useState(false);
   useEffect(() => {
     const small = matchMedia("(max-width: 767px)"), look = () => setPhone(small.matches);
